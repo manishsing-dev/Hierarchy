@@ -16,4 +16,6 @@ A responsive, private family-tree web app. It uses a static HTML/CSS/JavaScript 
 
 The web assets are in `dist/`. The deployment workflow runs JavaScript syntax checks, locked synthetic PostgreSQL regressions, and DOM interaction fixtures before publishing only the static assets.
 
-Run `npm ci --prefix tests --ignore-scripts` followed by `npm test --prefix tests`. The tests use disposable synthetic records and do not connect to the live database. Apply the versioned migrations in `supabase/migrations/` in order through an authorized deployment flow, before deploying dependent assets. Never commit credentials or private family data. Tree backup exports profiles and links only, not photos, milestones or history.
+Run `npm ci --prefix tests --ignore-scripts` followed by `npm test --prefix tests`. The tests use disposable synthetic records and do not connect to the live database. Apply the versioned migrations in `supabase/migrations/` in order through an authorized deployment flow, before deploying dependent assets. Never commit credentials or private family data. Tree structure export contains profiles, links and portrait references only, not photo files, milestones, former partnerships or history. Import replaces the tree structure, not a full family backup; dependent records may prevent replacement. Review before any real import.
+
+See [LIFE_NOTES.md](LIFE_NOTES.md) for the product direction, decisions, QA evidence and next steps.

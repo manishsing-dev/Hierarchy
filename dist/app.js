@@ -981,7 +981,7 @@ function exportTreeBackup(){
  if(!members.length)return toast('No records to export yet.');
  const url=URL.createObjectURL(new Blob([JSON.stringify(members.map(({photoUrl,...p})=>p),null,2)],{type:'application/json'}));
  let a=document.createElement('a');a.href=url;a.download='hierarchy-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
- toast('Tree backup exported (profiles and links)');
+ toast('Tree structure exported (profiles and links only)');
 }
 function openMilestones(){
  if(!cloud?.canView?.())return toast('Sign in to view family dates.');
@@ -1027,8 +1027,8 @@ function settings(){
   '<p class="modal-note">Private Hierarchy workspace'+(st.projectRef?' ('+esc(st.projectRef)+')':'')+'. Zero dummy data — only authorized signed-in members can view records or download private portraits via signed URLs.</p>'+
   '<div class="settings-row"><div><h3>Account & access</h3><p>'+esc(st.user?.email||'Not signed in')+' · '+esc(roleText)+'</p></div><button class="subtle-btn" id="settingsAuth">Manage</button></div>'+
   '<div class="settings-row"><div><h3>Appearance</h3><p>Choose a theme and personalize ribbon colors.</p></div><button class="subtle-btn" data-appearance>Customize</button></div>'+
-  '<div class="settings-row"><div><h3>Export backup</h3><p>Download a JSON backup of profiles and connections only. Photos, milestones and history are not included.</p></div><button class="subtle-btn" id="export">Export</button></div>'+
-  '<div class="settings-row"><div><h3>Import backup</h3><p>Restore a JSON backup into your private Supabase workspace.</p></div><button class="subtle-btn" id="import">Import</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>'+
+  '<div class="settings-row"><div><h3>Export tree structure</h3><p>Download profiles, connections and portrait references as JSON. Photo files, milestones, former partnerships and history are not included. This is not a full backup.</p></div><button class="subtle-btn" id="export">Export</button></div>'+
+  '<div class="settings-row"><div><h3>Import tree structure</h3><p>Replace profiles and connections from a JSON file. Profiles missing from the file may be removed; existing dependent records may prevent the import. Other family records and photo files are not restored.</p></div><button class="subtle-btn" id="import">Import</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>'+
   '<div class="settings-row"><div><h3>Family milestones</h3><p>Birthdays, anniversaries and exact family dates.</p></div><button class="subtle-btn" id="settingsMilestones">Open</button></div>'+
   (st.isOwner?'<div class="settings-row"><div><h3>Family history</h3><p>Review recent approved changes and safely undo a profile edit.</p></div><button class="subtle-btn" id="settingsHistory">Open</button></div><div class="settings-row"><div><h3>Review duplicate profiles</h3><p>Merge matching names only after review; conflicting details are rejected.</p></div><button class="subtle-btn" id="settingsDuplicates">Review</button></div>':'')+
   '<div class="settings-row"><div><h3>Sign out</h3><p>Clear your session from this browser.</p></div><button class="subtle-btn danger" id="settingsSignOut">Sign out</button></div>','settings');
@@ -1042,15 +1042,18 @@ function settings(){
  $('importFile').onchange=async()=>{
   if(!requireEditor('import records to Supabase'))return;
   try{
-   let data=JSON.parse(await $('importFile').files[0].text());
+   const input=$('importFile'),file=input.files[0];
+   if(!file)return;
+   input.value=''; // Permit retrying the same file after cancellation or validation failure.
+   let data=JSON.parse(await file.text());
    if(!Array.isArray(data)||!data.length||data.length>1000)throw Error();
    const ids=new Set(data.map(p=>p.id));
    if(ids.size!==data.length||data.some(p=>typeof p.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(p.id)||typeof p.name!=='string'||!p.name.trim()||!Number.isInteger(p.gen)||p.gen<0||p.gen>19||!Array.isArray(p.parents)||p.parents.some(id=>!ids.has(id)||id===p.id)||p.spouse&&!ids.has(p.spouse)))throw Error();
-   if(!confirm('Replace all records in Supabase with the imported backup?'))return;
+   if(!confirm('Replace tree profiles and connections? Profiles missing from the file may be removed. Photo files, milestones, former partnerships and history are not restored. Older files can reinstate a previous partner link. This is not a complete family backup. Continue?'))return;
    const cleaned=data.map(p=>({...p,photoUrl:'',photoPath:typeof p.photoPath==='string'&&/^members\/[A-Za-z0-9._-]+$/.test(p.photoPath)?p.photoPath:''}));
    const fresh=await cloud.replaceAllMembers(cleaned);
-   members=fresh.members;selected=members[0]?.id||null;closeModal();refresh();toast('Backup imported live');
-  }catch(err){toast(err?.message||'Invalid Hierarchy backup.')}
+   members=fresh.members;selected=members[0]?.id||null;closeModal();refresh();toast('Tree structure imported');
+  }catch(err){toast(err?.message||'Invalid Hierarchy tree structure file.')}
  };
 }
 let pickerCloseTimer;

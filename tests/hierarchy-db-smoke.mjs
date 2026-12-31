@@ -125,4 +125,29 @@ await assert.rejects(db.query("select public.hierarchy_remove_member('a')"),/for
 const hist=(await db.query("select public.hierarchy_history_list()")).rows[0].hierarchy_history_list;
 assert(hist.entries.length>0);
 console.log('PASS: milestones permissions and validation, reviewed duplicate merge including moved family events and rollback on profile conflict, divorce preserves both parent links, former partnership and date retention, history integration.');
+// Post-family-tools restore characterization. Only fictional records in this disposable DB.
+const protectedState=async()=>JSON.stringify({
+ members:(await db.query('select * from public.family_members order by id')).rows,
+ relationships:(await db.query('select * from public.family_relationships order by parent_id,child_id')).rows,
+ events:(await db.query('select * from public.family_events order by id')).rows,
+ former:(await db.query('select * from public.family_former_partnerships order by id')).rows,
+ history:(await db.query('select count(*)::int n from private.hierarchy_change_events')).rows
+});
+const beforeOmission=await protectedState();
+await assert.rejects(db.query('select public.hierarchy_restore_members($1::jsonb)',[JSON.stringify([{member:row('unrelated'),parents:[]}])]),/foreign key/);
+assert.equal(await protectedState(),beforeOmission,'omission of a referenced person must roll back all changes and audit rows');
+console.log('PASS: post-migration partial restore omission rolls back profiles, relationships, dates, former partnerships and audit rows.');
+// Characterize, rather than silently fix, the existing recovery limitation: an old
+// structural export can revive a former partnership without rewriting history.
+const original=(await db.query('select * from public.family_members order by id')).rows;
+const connections=(await db.query('select * from public.family_relationships')).rows;
+const older=original.map(m=>({member:{...row(m.id,m.gen,m.id==='a'?'b':m.id==='b'?'a':m.spouse_id),name:m.name},parents:connections.filter(r=>r.child_id===m.id).map(r=>r.parent_id)}));
+await db.exec('begin');
+try{
+ const oldStructure=(await db.query('select public.hierarchy_restore_members($1::jsonb)',[JSON.stringify(older)])).rows[0].hierarchy_restore_members;
+ assert.equal(oldStructure.members.find(m=>m.id==='a').spouse_id,'b');
+ assert.equal((await db.query("select count(*)::int n from public.family_former_partnerships where member_a='a' and member_b='b' and status='divorced'")).rows[0].n,1);
+ console.log('KNOWN LIMITATION: older tree structure can reinstate the current partner while a later former-partnership record remains. Full recovery needs a reviewed conflict-preview policy.');
+}finally{await db.exec('rollback')}
+assert.equal(await protectedState(),beforeOmission);
 await db.close();

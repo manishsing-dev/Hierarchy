@@ -1,0 +1,44 @@
+# Hierarchy — LIFE_NOTES
+
+Read this file before starting a project session. Update decisions, evidence and next steps after each task. Keep personal family data, credentials, private account details and signing material out of the repository. The success measure is useful, trusted repeat use, not feature count.
+
+## Product and audience
+Hierarchy is a private family workspace: a visual generational tree, relationships, portraits, dates and family stories. Primary audience: family members who want to find, understand and maintain relationships, including less technical relatives. This audience description and retention goals are hypotheses until we talk to actual users. The strongest differentiator today is relationship-aware placement with a tree-first native experience; the native and web clients share the existing authenticated backend.
+
+## Decisions and why
+- Preserve the approved native v0.2 visual baseline in subsequent releases; improve discovery and reliability before adding more screen chrome.
+- Keep pure native Kotlin on Android; no WebView. Existing web app stays a separate client.
+- Use a development → QA → production path. Local, disposable tests first. Ask before major features, design changes, new costs, deletion, live app, security or real user data changes.
+- Do not present a tree structure export as a complete recovery backup. No change to restore behavior, backend, permissions or live data without separate review.
+- Retain fresh-state checks before relationship/profile writes; reducing request count must not remove the concurrency guard.
+- Never collect product analytics or share family content unless separately approved. Use fictional samples and voluntary, anonymized usability observations.
+
+## Baseline (31 December 2026)
+- Web baseline `b08a7de69c4e0a193fe4f42203a4001c6148fc31` (main/QA); web Pages passed previous exact deployment check.
+- Android baseline `6b30b4e4bda150b9be5d7f05fa43377a092889b2` (dev), signed v0.3 Family Studio; previous 45 JVM tests and disposable migration contracts passed. Actual v0.3 handset acceptance pending; v0.2 look previously approved.
+- Reviewed README, native source, commit history and issue search (no issue records returned). Fresh local web regression suite passes with synthetic PGlite and JS DOM. No live account or family records accessed.
+
+## Current weaknesses and task order
+1. Recovery clarity: existing export has profiles, links and portrait references, not image bytes, dates, former partnerships or history. Restore can reject omitted records referenced by newer data. First clarify words, test invalid/cancelled files with a mock, and separately design full recovery.
+2. Find a person: improve direct search in expanded tree and accessible controls, keep the carousel. Validate on a small handset with large text, TalkBack and reduced motion; full Canvas accessibility needs further design.
+3. Confidence and parity: test native cold start, search, detail, back, relationship creation, milestones, offline/error and portrait loading. Physical real-user validation only with consent. Contributor administration and invitations need deliberate parity review. Measure latency and errors before optimization.
+
+## Ideas worth validating (not promises)
+| Idea | Problem and smallest test | Value, effort, risk, success |
+| --- | --- | --- |
+| **Recommended: Family dates & return path** | Existing birthday/anniversary list can be hard to rediscover. Test a date-focused entry point or an upcoming-events card in the fictional workspace, without notifications. | Useful reason to revisit; small effort, risk of clutter or unwanted memorial prominence. Measure whether users find the next date without coaching and voluntarily return to it. |
+| One-tap explain a relationship | Unfamiliar relatives are hard to place. Prototype clear human-readable path from a selected person to another using existing graph/path. | Saves family explanations; medium effort, risk of inaccurate kinship in blended/ambiguous relationships. Test known fictional cases and whether users correctly interpret the path. |
+| Bold: Guided family-story preservation | Family history is scattered across people and memories. Prototype a private, consent-first story collection with a fictional interview, attribution and review, no real uploads. | A reason to return across generations; high effort, privacy and sensitive-content risk especially for living relatives. Measure completed story drafts and willingness to revisit/share with explicitly chosen relatives; no automatic publication. |
+Alternatives rejected for now: a social feed (privacy and noise), a leaderboard (incentivizes quantity over accuracy), automatic inferred family links (dangerous assumptions). The dates idea is recommended because it builds on existing capability, but first fix baseline usability. Ask before implementing significant new features.
+
+## Open questions
+- Is the first target a single family's private use, or a reusable product for many families? What task should a less technical relative complete without help?
+- Does v0.3 work smoothly on the physical phone in the offline sample and the owner's authorized workspace?
+- Is a full encrypted recovery/restore feature a priority? Define scope and approval before changing data handling.
+
+## Task log
+### 31 December — clarify tree structure import and export
+- Problem: ambiguous backup labels could give an owner false confidence and careless import could replace profiles. Use explicit scope, an honest warning in settings/duplicate review and confirmation; selected-file reset allows retry after cancellation or invalid input. No changes to RPC behavior, migrations, permissions or live data.
+- Attacked actual UI code through a synthetic small-screen DOM fixture: no file, invalid JSON, missing parent, valid file with cancellation, same file repeated; no mocked replacement was called. All existing web regression cases and syntax checks pass.
+- Ran existing migrations with fictional data: omission of a person linked to a newer milestone/former partnership rejects and rolls back all rows and history. An older structurally valid file can reinstate a former partner as current while the former-partnership record remains. This was reproduced in a disposable rollback transaction, not on a real workspace. A full recovery preflight/restore policy remains a separate decision; do not imply this warning is a technical prevention. Await approval before changing live or data-handling behavior.
+- Next safe task: direct member search in expanded native tree, without new chrome. Handset and assistive-tech QA remain pending.
