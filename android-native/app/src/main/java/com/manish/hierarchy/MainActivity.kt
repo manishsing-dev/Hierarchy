@@ -218,15 +218,16 @@ class MainActivity:Activity(){
         zoomPanel.addView(percent,LinearLayout.LayoutParams(dp(49),dp(42)))
         zoomPanel.addView(iconButton("add","Zoom in"){tree.zoom(1.22f)},LinearLayout.LayoutParams(dp(40),dp(42)))
         controls.addView(zoomPanel,LinearLayout.LayoutParams(-2,-2))
-        val picker=button("⌃  Find a member","Member carousel"){arcPicker()}
+        val picker=button("⌃  Browse members","Browse members in carousel"){arcPicker()}
         controls.addView(picker,LinearLayout.LayoutParams(0,dp(46),1f).apply{marginStart=dp(8)})
         col.addView(controls)
     }
     private fun effectiveMotion()=motion && (Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled())
     private fun treeTools(anchor:View){
-        val m=PopupMenu(this,anchor);listOf("Add person","Family tools","Trace path","Fit tree","Focus person",if(immersive)"Exit expanded tree"else "Expand tree","Refresh").forEach{m.menu.add(it)}
+        val m=PopupMenu(this,anchor);listOf("Search members","Add person","Family tools","Trace path","Fit tree","Focus person",if(immersive)"Exit expanded tree"else "Expand tree","Refresh").forEach{m.menu.add(it)}
         m.setOnMenuItemClickListener{
             when(it.title.toString()){
+                "Search members"->memberPicker()
                 "Add person"->addPicker()
                 "Family tools"->familyTools(current())
                 "Trace path"->tracePath()
@@ -260,13 +261,29 @@ class MainActivity:Activity(){
     }
     private fun memberPicker(){
         val content=column().apply{setPadding(dp(15),dp(8),dp(15),dp(12))}
-        val search=edit("Search members");content.addView(search);val list=ListView(this);content.addView(list,LinearLayout.LayoutParams(-1,dp(360)))
+        val search=edit("Search name or relationship").apply{inputType=InputType.TYPE_CLASS_TEXT}
+        content.addView(search)
+        val resultCount=text("",12f,true,muted).apply{setPadding(dp(4),dp(8),dp(4),dp(4));accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE}
+        content.addView(resultCount)
+        val list=ListView(this).apply{contentDescription="Matching family members";isFocusable=true}
+        val available=resources.displayMetrics.heightPixels
+        content.addView(list,LinearLayout.LayoutParams(-1,minOf(dp(320),maxOf(dp(120),(available*.38f).roundToInt()))))
         var filtered=people
-        fun filter(q:String){filtered=people.filter{it.name.contains(q,true)||it.role.contains(q,true)};list.adapter=ArrayAdapter(this,android.R.layout.simple_list_item_1,filtered.map{"${it.name} · ${it.role}"})}
-        filter("");val dialog=dialog().setTitle("Find a member").setView(content).setNegativeButton("Close",null).create()
+        val adapter=object:ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,mutableListOf<String>()){
+            override fun getView(position:Int,convertView:View?,parent:ViewGroup):View=
+                super.getView(position,convertView,parent).apply{(this as? TextView)?.setTextColor(textColor)}
+        }
+        list.adapter=adapter
+        fun filter(q:String){
+            filtered=MemberSearch.find(people,q)
+            adapter.setNotifyOnChange(false);adapter.clear();adapter.addAll(filtered.map(MemberSearch::label));adapter.notifyDataSetChanged()
+            resultCount.text=when{people.isEmpty()->"No people in this tree yet.";filtered.isEmpty()->"No matching members. Try a shorter name or relationship.";else->"${filtered.size} of ${people.size} members"}
+        }
+        filter("")
+        val dialog=dialog().setTitle("Find a member").setView(content).setNegativeButton("Close",null).create()
         search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){filter(s.toString())};override fun afterTextChanged(s:android.text.Editable?){} })
-        list.setOnItemClickListener{_,_,pos,_->val p=filtered[pos];selected=p.id;dialog.dismiss();if(view!="Tree"){view="Tree";showApp()};canvas?.select(p.id);canvas?.focus(p.id);profile(p)}
-        dialog.show()
+        list.setOnItemClickListener{_,_,pos,_->val p=filtered.getOrNull(pos)?:return@setOnItemClickListener;selected=p.id;dialog.dismiss();if(view!="Tree"){view="Tree";showApp()};canvas?.select(p.id);canvas?.focus(p.id);profile(p)}
+        dialog.show();dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     }
     private fun tracePath(){
         val from=current()?:return toast("Select a person first.")

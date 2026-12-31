@@ -40,3 +40,6 @@ The visual parity fixture in parity/web-layout-golden.json is generated from the
 The fallback build script creates an unsigned, aligned APK with the same official compiler and SDK. It requires external signing and runs no live cloud operations. For QA, only use a dedicated, protected signer.
 
 Run the disposable SQL contract test from the repository with the existing locked web test dependencies installed: node android-native/parity/check-family-contracts.mjs. The optional HIERARCHY_MIGRATIONS and PGLITE_MODULE environment variables identify only the local disposable fixture sources. No service account or live project is used.
+
+## Dev follow-up (not in the signed v0.3 APK)
+Expanded Tree Tools includes direct searchable member discovery, a clearer carousel label, a result count and empty-state hint, and generation disambiguation. Search is local/read-only. Kotlin compile and 49 JVM tests passed; actual handset navigation, large fonts and TalkBack remain unverified. Existing v0.3 QA receipt describes the previous signed APK, not this source-only change.
