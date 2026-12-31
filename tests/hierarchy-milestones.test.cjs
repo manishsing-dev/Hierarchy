@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+const {nextDate,sortEvents}=require('../dist/milestones.js');
+const event=(date,annual=true,title='')=>({event_date:date,repeats_annual:annual,title});
+assert.equal(nextDate(event('1980-12-31'),'2026-12-31'),'2026-12-31');
+assert.equal(nextDate(event('1980-12-30'),'2026-12-31'),'2027-12-30');
+assert.equal(nextDate(event('2000-02-29'),'2027-02-28'),'2028-02-29');
+assert.equal(nextDate(event('2026-12-30',false),'2026-12-31'),null);
+assert.equal(nextDate(event('2028-01-01'),'2026-12-31'),'2028-01-01');
+assert.deepEqual(sortEvents([event('2020-01-01',false,'past'),event('2000-12-31',true,'today'),event('2000-01-01',true,'tomorrow')],'2026-12-31').map(x=>x.title),['today','tomorrow','past']);
+console.log('PASS: exact date milestones, annual ordering and leap days');

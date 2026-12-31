@@ -1,0 +1,18 @@
+'use strict';
+window.HierarchyDuplicateMerge=(()=>{
+ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const normal=s=>String(s||'').trim().replace(/\s+/g,' ').toLowerCase();
+ function open({openModal,members,merge,onMerged,onToast,downloadBackup}){
+   const groups=members.filter(m=>members.some(n=>n.id!==m.id&&normal(n.name)===normal(m.name)));
+   if(!groups.length){openModal('Review duplicate profiles','<p class="modal-note">No profiles with the same name were found. Existing profiles are unchanged.</p>','duplicates');return}
+   const $=id=>document.getElementById(id),options=groups.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+' · Gen '+(m.gen+1)+' · '+esc(m.role||'Member')+(m.birth?' · '+esc(m.birth):'')+'</option>').join('');
+   openModal('Review duplicate profiles','<p class="modal-note">Choose which profile to keep, then review a second profile with the same name. Conflicting details are rejected rather than overwritten.</p><form id="duplicateForm" class="form-grid"><div class="form-field wide"><label for="duplicateKeep">Keep profile</label><select id="duplicateKeep">'+options+'</select></div><div class="form-field wide"><label for="duplicateRemove">Merge this duplicate</label><select id="duplicateRemove" required></select></div><div class="form-field wide" id="duplicateReview"></div><div class="form-field wide"><button type="button" class="subtle-btn" id="duplicateBackup">Export tree backup first</button><label><input id="duplicateConfirm" type="checkbox" required> I reviewed both profiles and understand the duplicate will be removed. This merge cannot be automatically undone.</label></div><div class="form-actions wide"><button type="submit" class="primary" id="duplicateMergeBtn">Merge reviewed profiles</button></div></form>','duplicates');
+   const fields=['name','role','birth','death','terms','location','bio','connectionColor'];
+   const profile=m=>'<div class="settings-row"><div><h3>'+esc(m.name)+' · Gen '+(m.gen+1)+'</h3><p>'+fields.slice(1).filter(f=>m[f]).map(f=>esc(f)+': '+esc(m[f])).join(' · ')+'</p><p>Parents: '+esc((m.parents||[]).map(id=>members.find(x=>x.id===id)?.name||'Unknown').join(', ')||'None')+' · Partner: '+esc(members.find(x=>x.id===m.spouse)?.name||'None')+'</p><p>'+members.filter(x=>(x.parents||[]).includes(m.id)).length+' children · '+(m.photoPath?'portrait present':'no portrait')+'</p></div></div>';
+   function render(rebuild=true){const a=members.find(m=>m.id===$('duplicateKeep').value);if(rebuild||!$('duplicateRemove').value){$('duplicateRemove').innerHTML=groups.filter(m=>m.id!==a.id&&normal(m.name)===normal(a.name)).map(m=>'<option value="'+esc(m.id)+'"> '+esc(m.name)+' · Gen '+(m.gen+1)+' · '+esc(m.role||'Member')+(m.birth?' · '+esc(m.birth):'')+'</option>').join('')}const b=members.find(m=>m.id===$('duplicateRemove').value);$('duplicateReview').innerHTML='<p class="modal-note">Profile retained</p>'+profile(a)+(b?'<p class="modal-note">Duplicate removed after moving its connections and milestones</p>'+profile(b):'');$('duplicateConfirm').checked=false;$('duplicateMergeBtn').disabled=!b}
+   $('duplicateKeep').onchange=()=>render(true);$('duplicateRemove').onchange=()=>render(false);$('duplicateBackup').onclick=downloadBackup;
+   $('duplicateForm').onsubmit=async e=>{e.preventDefault();if(!$('duplicateConfirm').checked)return;const btn=$('duplicateMergeBtn');btn.disabled=true;try{const result=await merge($('duplicateKeep').value,$('duplicateRemove').value);onMerged?.(result);onToast?.('Reviewed duplicate merged successfully')}catch(error){btn.disabled=false;onToast?.(error.message||'Could not merge these profiles')}};
+   render();
+ }
+ return {open};
+})();

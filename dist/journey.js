@@ -102,7 +102,7 @@ function immersive(enable){
  document.body.classList.toggle('immersive',enable);
  expandControl.title=enable?'Restore layout':'Expand tree';
  expandControl.setAttribute('aria-label',expandControl.title);
- expandControl.textContent=enable?'×':'⛶';
+ expandControl.innerHTML=enable?'<span>×</span><b class="mobile-tool-label">Restore layout</b>':'<span>⛶</span><b class="mobile-tool-label">Expand tree</b>';
  if(view==='tree')route.length?showStep(true):initialFit();
 }
 expandControl.onclick=()=>immersive(!document.body.classList.contains('immersive'));

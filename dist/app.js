@@ -39,10 +39,10 @@ function layout(){
     prepareConnections();updateTransform();return;
   }
   if(empty)empty.hidden=true;
-  const max=Math.max(...gs.map(g=>members.filter(p=>p.gen===g).length));stageW=Math.max(880,max*188+144);positions={};
+  const max=Math.max(...gs.map(g=>members.filter(p=>p.gen===g).length));stageW=Math.max(880,max*204+144);positions={};
   let html='',y=24;
-  gs.forEach(g=>{const row=members.filter(p=>p.gen===g),space=stageW-104,gap=Math.min(row.length<=2?252:row.length===3?214:188,space/row.length),total=gap*row.length,start=104+(space-total)/2+gap/2;
-    const w=row.length<=2?188:row.length===3?176:160,h=row.length<=2?198:row.length===3?188:172;
+  gs.forEach(g=>{const row=members.filter(p=>p.gen===g),space=stageW-104,gap=Math.min(row.length<=2?268:row.length===3?230:204,space/row.length),total=gap*row.length,start=104+(space-total)/2+gap/2;
+    const w=row.length<=2?204:row.length===3?188:174,h=row.length<=2?214:row.length===3?202:186;
     html+='<div class="gen-label" data-gen="'+g+'" style="top:'+(y+(h-40)/2)+'px"><strong>Gen '+(g+1)+'</strong>'+esc(generationLabel(g))+'</div>';
     let centers=row.map((p,i)=>start+i*gap);
     if(row.length<=2){
@@ -51,7 +51,7 @@ function layout(){
       if(row.length===1&&anchor[0]!==null)centers=[clamp(anchor[0])];
       if(row.length===2&&anchor.every(x=>x!==null)){
         const desiredGap=Math.abs(anchor[1]-anchor[0]),mid=(anchor[0]+anchor[1])/2;
-        const pairGap=Math.max(248,Math.min(desiredGap,maxCenter-minCenter)),m=Math.max(minCenter+pairGap/2,Math.min(maxCenter-pairGap/2,mid));
+        const pairGap=Math.max(264,Math.min(desiredGap,maxCenter-minCenter)),m=Math.max(minCenter+pairGap/2,Math.min(maxCenter-pairGap/2,mid));
         centers=anchor[0]<=anchor[1]?[m-pairGap/2,m+pairGap/2]:[m+pairGap/2,m-pairGap/2];
       }
     }
@@ -79,10 +79,10 @@ function layout(){
         +'</div>'
       +'</article>';
     });
-    y+=h+118;
+    y+=h+136;
   });
   $('nodes').innerHTML=html;
-  stageH=Math.max(680,y-94);$('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
+  stageH=Math.max(680,y-112);$('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
   prepareConnections();updateTransform();
 }
 // Each branch uses a coherent palette; converging and branching streams share
@@ -264,7 +264,7 @@ function profileContent(p,tab=profileTab,withTabs=true){
  else if(tab==='Media')body='<div class="gallery-item">'+avatar(p)+'</div>';
  const connectLabel=owner?'＋ Add connection':'＋ Request connection';
  const editLabel=owner?'Edit profile':'Request edit';
- return '<div class="profile-top">'+avatar(p)+'<div><h2>'+esc(p.name)+'</h2><span class="tag '+(p.role==='You'?'you':'')+'">'+esc(p.role||'Member')+'</span><p>'+esc(years(p))+'</p></div></div><button class="primary quick-connect" data-connect="'+esc(p.id)+'">'+connectLabel+'</button>'+(withTabs?'<div class="profile-tabs">'+['Details','Relations','Timeline','Media'].map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'active':'')+'">'+t+'</button>').join('')+'</div>':'')+body+((tab==='Details'||tab==='Relations')?'<div class="section-title"><h3>Connections</h3><span>'+rel.length+' '+(rel.length===1?'person':'people')+'</span></div>'+(rel.length?rel.map(([q,r])=>'<button class="relation-row" data-jump="'+esc(q.id)+'">'+avatar(q)+'<div><strong>'+esc(q.name)+'</strong><small>'+esc(r)+'</small></div><span class="chev">›</span></button>').join(''):'<p class="modal-note">No connections yet.</p>'):'')+(owner?'<button class="edit-btn color-profile" data-appearance="'+esc(p.id)+'"><i style="background:'+esc(displayedMemberColor(p))+'"></i> Connection color</button>':'')+'<button class="edit-btn" data-edit="'+esc(p.id)+'">'+editLabel+'</button>';
+ return '<div class="profile-top">'+avatar(p)+'<div><h2>'+esc(p.name)+'</h2><span class="tag '+(p.role==='You'?'you':'')+'">'+esc(p.role||'Member')+'</span><p>'+esc(years(p))+'</p></div></div><button class="primary quick-connect" data-connect="'+esc(p.id)+'">'+connectLabel+'</button>'+(withTabs?'<div class="profile-tabs">'+['Details','Relations','Timeline','Media'].map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'active':'')+'">'+t+'</button>').join('')+'</div>':'')+body+((tab==='Details'||tab==='Relations')?'<div class="section-title"><h3>Connections</h3><span>'+rel.length+' '+(rel.length===1?'person':'people')+'</span></div>'+(rel.length?rel.map(([q,r])=>'<button class="relation-row" data-jump="'+esc(q.id)+'">'+avatar(q)+'<div><strong>'+esc(q.name)+'</strong><small>'+esc(r)+'</small></div><span class="chev">›</span></button>').join(''):'<p class="modal-note">No connections yet.</p>'):'')+(owner?'<button class="edit-btn color-profile" data-appearance="'+esc(p.id)+'"><i style="background:'+esc(displayedMemberColor(p))+'"></i> Connection color</button>':'')+'<button class="edit-btn" data-partnership="'+esc(p.id)+'">Partnerships &amp; shared children</button><button class="edit-btn" data-edit="'+esc(p.id)+'">'+editLabel+'</button>';
 }
 function renderInspector(){
  let p=get(selected);
@@ -280,12 +280,14 @@ function renderView(){
  el.innerHTML='<div class="view-header"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+(view==='members'?'<button class="primary" id="viewAdd">'+(owner?'＋ Add person':'＋ Suggest entry')+'</button>':'')+'</div><div id="viewContent"></div>';
  if(view==='members'){el.querySelector('#viewAdd').onclick=()=>members.length&&selected?quickConnect(selected):editMember();$('viewContent').innerHTML='<div class="filter-bar"><input id="memberSearch" type="search" placeholder="Search by name or role" aria-label="Search members"><select id="genFilter" aria-label="Generation"><option value="">All generations</option>'+gens().map(g=>'<option value="'+g+'">Generation '+(g+1)+'</option>').join('')+'</select></div><div class="member-grid" id="memberGrid"></div>';$('memberSearch').oninput=memberList;$('genFilter').onchange=memberList;memberList()}
  else if(view==='relations'){const ps=pairs();$('viewContent').innerHTML=ps.length?'<div class="relation-grid">'+ps.map(([a,b,r])=>'<button class="relation-box" data-jump="'+esc(b.id)+'">'+avatar(a)+'<span class="connector">⌁</span>'+avatar(b)+'<p>'+esc(a.name.split(' ')[0])+' & '+esc(b.name.split(' ')[0])+'<small>'+esc(r)+'</small></p></button>').join('')+'</div>':'<div class="empty">No connections yet. Add people and link them to see relationships here.</div>'}
- else if(view==='timeline'){let events=members.flatMap(p=>[p.birth?[p,p.birth,'Born']:null,p.death?[p,p.death,'Remembering']:null].filter(Boolean)).sort((a,b)=>parseInt(a[1])-parseInt(b[1]));$('viewContent').innerHTML=events.length?'<div class="timeline">'+events.map(([p,y,t])=>'<button data-jump="'+esc(p.id)+'" class="event" style="width:100%;text-align:left">'+avatar(p)+'<div><p>'+esc(y)+'</p><h3>'+esc(p.name)+'</h3><p>'+t+'</p></div></button>').join('')+'</div>':'<div class="empty">Add birth years to start your timeline.</div>'}
+ else if(view==='timeline'){let events=members.flatMap(p=>[p.birth?[p,p.birth,'Born']:null,p.death?[p,p.death,'Remembering']:null].filter(Boolean)).sort((a,b)=>parseInt(a[1])-parseInt(b[1]));$('viewContent').innerHTML='<div class="form-actions"><button id="timelineMilestones" class="primary" type="button">Family dates &amp; milestones</button></div>'+(events.length?'<div class="timeline">'+events.map(([p,y,t])=>'<button data-jump="'+esc(p.id)+'" class="event" style="width:100%;text-align:left">'+avatar(p)+'<div><p>'+esc(y)+'</p><h3>'+esc(p.name)+'</h3><p>'+t+'</p></div></button>').join('')+'</div>':'<div class="empty">Add birth years to start your timeline.</div>');$('timelineMilestones').onclick=openMilestones}
  else if(view==='gallery'){const pics=members.filter(p=>safePhotoUrl(p.photoUrl)||p.photoPath);$('viewContent').innerHTML=pics.length?'<div class="gallery-grid">'+pics.map(p=>'<button class="gallery-item" data-gallery="'+esc(p.id)+'">'+avatar(p)+'<span>'+esc(p.name)+'</span></button>').join('')+'</div>':'<div class="empty">No portraits uploaded yet. Edit a profile to upload a private portrait.</div>'}
 }
 function memberList(){const query=$('memberSearch').value.toLowerCase(),g=$('genFilter').value;const list=members.filter(p=>(g===''||p.gen===+g)&&(p.name+' '+p.role).toLowerCase().includes(query));$('memberGrid').innerHTML=list.length?list.map(p=>'<button class="member-card" data-jump="'+esc(p.id)+'">'+avatar(p)+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.role||'Member')+' · Gen '+(p.gen+1)+'</p><p>'+esc(years(p))+'</p><span class="open-link">View details</span></button>').join(''):'<div class="empty">'+(members.length?'No members match your search.':'No records yet. Click “Add person” to add your first member.')+'</div>'}
-function openModal(title,html,type=''){lastFocus=document.activeElement;modalType=type;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modal').hidden=false;$('closeModal').focus()}
-function closeModal(){$('modal').hidden=true;modalType='';lastFocus?.focus?.();if(pendingRemote&&!route.length){const next=pendingRemote;pendingRemote=null;applyRemoteData(next)}}
+let editPortraitObjectUrl=null;
+function clearEditPortraitPreview(){if(editPortraitObjectUrl){URL.revokeObjectURL(editPortraitObjectUrl);editPortraitObjectUrl=null}}
+function openModal(title,html,type=''){clearEditPortraitPreview();lastFocus=document.activeElement;modalType=type;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modal').hidden=false;$('closeModal').focus()}
+function closeModal(){clearEditPortraitPreview();$('modal').hidden=true;modalType='';lastFocus?.focus?.();if(pendingRemote&&!route.length){const next=pendingRemote;pendingRemote=null;applyRemoteData(next)}}
 function search(){openModal('Find a member','<input id="searchInput" class="field" type="search" placeholder="Name or role" style="width:100%" aria-label="Search members"><div class="search-results" id="searchResults"></div>','search');function results(){let q=$('searchInput').value.toLowerCase();$('searchResults').innerHTML=members.filter(p=>(p.name+' '+p.role).toLowerCase().includes(q)).map(p=>'<button data-jump="'+esc(p.id)+'">'+avatar(p)+'<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.role)+'</small></div></button>').join('')||'<p class="modal-note">'+(members.length?'No matching members.':'No members added yet.')+'</p>'}$('searchInput').oninput=results;results();$('searchInput').focus()}
 const connections={
  Son:['child','m'],Daughter:['child','f'],
@@ -424,7 +426,7 @@ function renderAuthForm(container,notice='',onSuccess=null){
  function draw(){
   const st=cloud?.getState?.()||{};
   if(!st.configured){
-   container.innerHTML='<div class="auth-status"><strong>Supabase setup pending</strong><br>Connect your new Supabase project (<code>msms5476m@gmail.com</code>) to activate private sign-in, database tables, private Storage, and Realtime sync.</div>';
+   container.innerHTML='<div class="auth-status"><strong>Supabase setup pending</strong><br>Connect your authorized Supabase project to activate private sign-in, database tables, private Storage, and Realtime sync.</div>';
    return;
   }
   const isSignup=mode==='signup';
@@ -539,25 +541,107 @@ function openAuthModal(notice=''){
   catch(err){toast(err.message||'Could not sign out.')}
  };
 }
-function quickConnect(id){
+// These helpers operate on approved, already-loaded records. Server RPCs
+// remain the authority on actual writes, ancestry and generation normalization.
+function mountDuplicateReview(nameInput,host,{excludeId=null,originalName=null,canLink=()=>false,onLink=null}={}){
+ let lastKey='',lastCandidates='',accepted=false;
+ const findMatches=()=>excludeId!==null&&HierarchyRelationships.normalizedName(originalName)===HierarchyRelationships.normalizedName(nameInput.value)?[]:HierarchyRelationships.duplicates(members,nameInput.value,excludeId);
+ function update(){
+  const key=HierarchyRelationships.normalizedName(nameInput.value),matches=findMatches(),candidates=JSON.stringify(matches.map(q=>q.id).sort());
+  if(key!==lastKey||candidates!==lastCandidates){lastKey=key;lastCandidates=candidates;accepted=false}
+  host.hidden=!matches.length;
+  if(!matches.length){host.innerHTML='';accepted=false;return}
+  host.innerHTML='<p class="modal-note"><strong>Possible duplicate</strong> · '+matches.length+' existing '+(matches.length===1?'person has':'people have')+' this name. Compare profiles before adding another record.</p>'+
+   '<div class="quick-results">'+matches.map(q=>'<button type="button" data-duplicate-id="'+esc(q.id)+'">'+avatar(q)+'<span><strong>'+esc(q.name)+'</strong><small>'+esc(q.role||'Member')+' · Gen '+(q.gen+1)+(q.birth?' · Born '+esc(q.birth):'')+' · '+(canLink(q)?'Use this person':'View in tree (discard unsaved changes)')+'</small></span></button>').join('')+'</div>'+
+   '<label class="modal-note"><input type="checkbox" style="width:auto;min-width:0" data-distinct '+(accepted?'checked':'')+'> I have checked the matches; this is a different person.</label>';
+  host.querySelectorAll('[data-duplicate-id]').forEach(button=>button.onclick=()=>{
+   const q=get(button.dataset.duplicateId);
+   if(!q)return toast('This profile is no longer available.');
+   if(canLink(q)&&onLink){onLink(q);return}
+   closeModal();select(q.id,true,true);
+  });
+  host.querySelector('[data-distinct]').onchange=e=>{accepted=e.target.checked};
+ }
+ nameInput.addEventListener('input',update);update();
+ return {update,approved(){
+  const matches=findMatches();if(!matches.length)return true;
+  if(accepted&&lastKey===HierarchyRelationships.normalizedName(nameInput.value)&&lastCandidates===JSON.stringify(matches.map(q=>q.id).sort()))return true;
+  update();return false;
+ }};
+}
+function chooseGrandparent(id,label){
+ const anchor=get(id),parentLabel=label==='Grandfather'?'Father':'Mother';
+ if(!anchor)return;
+ const known=HierarchyRelationships.knownParents(members,anchor);
+ if(!known.length)return toast('Add a known parent first, then their '+parentLabel.toLowerCase()+'.');
+ openModal(label+' of '+anchor.name,'<p class="modal-note">Choose the known parent whose '+parentLabel.toLowerCase()+' this is. No missing generation or person is invented.</p>'+
+  '<div class="quick-results">'+known.map(parent=>{
+   const already=parents(parent).filter(q=>kinTerm(q,'m','f','')===connections[parentLabel][1]);
+   return already.length?already.map(q=>'<button type="button" data-known-grandparent="'+esc(q.id)+'">'+avatar(q)+'<span><strong>'+esc(q.name)+'</strong><small>Already connected through '+esc(parent.name)+' · View profile</small></span></button>').join(''):'<button type="button" data-grandparent-via="'+esc(parent.id)+'" '+(!choicesFor(parent).includes(parentLabel)?'disabled':'')+'>'+avatar(parent)+'<span><strong>Through '+esc(parent.name)+'</strong><small>'+(!choicesFor(parent).includes(parentLabel)?'Parent slots are full':'Add or link their '+parentLabel.toLowerCase())+'</small></span></button>';
+  }).join('')+'</div><div class="form-actions"><button type="button" class="subtle-btn" id="smartBack">Back</button></div>','connect');
+ $('smartBack').onclick=()=>quickConnect(id);
+ $('modalBody').querySelectorAll('[data-known-grandparent]').forEach(button=>button.onclick=()=>{const q=get(button.dataset.knownGrandparent);if(q){closeModal();select(q.id,true,true)}});
+ $('modalBody').querySelectorAll('[data-grandparent-via]').forEach(button=>button.onclick=()=>{
+  const via=get(button.dataset.grandparentVia);if(via)quickConnect(via.id,{only:parentLabel,trail:label+' of '+anchor.name+' through '+via.name});
+ });
+}
+function chooseSibling(id,label){
+ const anchor=get(id);if(!anchor)return;
+ const known=HierarchyRelationships.knownParents(members,anchor);
+ if(!known.length)return toast('Add a known parent before creating a sibling relationship.');
+ const terms=label==='Brother'?'m':'f';
+ openModal(label+' of '+anchor.name,'<p class="modal-note">Choose the known parents they share. Select one for a half-sibling, or both if confirmed. Existing parent connections will not be silently replaced.</p>'+
+  '<div id="sharedParents">'+known.map(q=>'<label class="quick-mode" style="display:flex;align-items:center;gap:12px;padding:10px"><input type="checkbox" value="'+esc(q.id)+'" '+(known.length===1?'checked':'')+'> <span>'+esc(q.name)+'</span></label>').join('')+'</div>'+
+  '<div class="quick-mode" role="group" aria-label="Member source"><button type="button" id="siblingNew" aria-pressed="true">New person</button><button type="button" id="siblingExisting" aria-pressed="false">Existing person</button></div>'+
+  '<section id="siblingSearchWrap" hidden><div class="form-field"><label for="siblingSearch">Find an existing person</label><input id="siblingSearch" type="search" placeholder="Search by name"></div><div id="siblingResults" class="quick-results"></div><p id="siblingHint" class="modal-note"></p></section>'+
+  '<div class="form-actions"><button type="button" class="subtle-btn" id="smartBack">Back</button><button type="button" class="primary" id="siblingContinue">Continue to member form</button></div>','connect');
+ let existing=false,chosen=null;
+ const selectedParents=()=>[...$('sharedParents').querySelectorAll('input:checked')].map(x=>x.value);
+ function update(){
+  const ids=selectedParents();
+  const query=$('siblingSearch').value.trim().toLowerCase();
+  const eligible=members.filter(q=>q.id!==id&&kinTerm(q,'m','f',terms)===terms).map(q=>({q,plan:HierarchyRelationships.siblingPlan(members,id,ids,q.id)})).filter(x=>x.plan.ok);
+  if(!eligible.some(x=>x.q.id===chosen))chosen=null;
+  const visible=eligible.filter(({q})=>(q.name+' '+(q.role||'')).toLowerCase().includes(query));
+  $('siblingResults').innerHTML=visible.map(({q,plan})=>'<button type="button" data-sibling-choice="'+esc(q.id)+'" aria-pressed="'+(chosen===q.id)+'">'+avatar(q)+'<span><strong>'+esc(q.name)+'</strong><small>'+esc(q.role||'Member')+' · Gen '+(q.gen+1)+(plan.alreadyLinked?' · Already linked':' · '+plan.addedParents.length+' new shared parent link(s)')+'</small></span></button>').join('');
+  $('siblingResults').querySelectorAll('button').forEach(b=>b.onclick=()=>{chosen=b.dataset.siblingChoice;update()});
+  $('siblingHint').textContent=!ids.length?'Choose a shared parent first.':!visible.length?'No eligible matches. Existing parents and ancestry are preserved.':chosen?'Selected: '+get(chosen)?.name:visible.length+' eligible people';
+  $('siblingContinue').disabled=!ids.length||(existing&&!chosen);
+ }
+ function setMode(value){existing=value;chosen=null;$('siblingNew').setAttribute('aria-pressed',String(!value));$('siblingExisting').setAttribute('aria-pressed',String(value));$('siblingSearchWrap').hidden=!value;update();if(value)$('siblingSearch').focus()}
+ $('siblingNew').onclick=()=>setMode(false);$('siblingExisting').onclick=()=>setMode(true);$('siblingSearch').oninput=update;
+ $('sharedParents').querySelectorAll('input').forEach(i=>i.onchange=update);
+ $('smartBack').onclick=()=>quickConnect(id);
+ $('siblingContinue').onclick=()=>{
+  const ids=selectedParents(),plan=HierarchyRelationships.siblingPlan(members,id,ids,existing?chosen:null);
+  if(!plan.ok)return toast(plan.reason);
+  if(plan.alreadyLinked){closeModal();select(chosen,true,true);toast('This sibling connection already exists.');return}
+  editMember(existing?chosen:undefined,{fields:{parents:plan.parents,...(!existing?{gen:anchor.gen,terms,role:(label+' of '+anchor.name).slice(0,80)}:{})},sibling:{anchorId:id,selectedParents:ids},trail:label+' through '+ids.map(parentId=>get(parentId)?.name||'').join(' and ')});
+ };
+ update();
+}
+function quickConnect(id,context={}){
  if(!requireEditor('add or link connections'))return;
  if(!members.length||!get(id)){editMember();return}
  const owner=cloud.isOwner();
- const p=get(id),partner=get(p.spouse),options=choicesFor(p);
+ let p=get(id);const partner=get(p.spouse),options=choicesFor(p).filter(label=>!context.only||label===context.only);
  openModal(owner?'Add connection':'Request connection','<form id="quickForm"><p>'+(owner?'Who would you like to connect to ':'Suggest a connection for ')+'<strong>'+esc(p.name)+'</strong>?</p>'+
- '<div class="quick-grid">'+options.map(label=>'<button type="button" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
+ (context.trail?'<p class="modal-note">'+esc(context.trail)+'</p>':'')+
+ '<div class="quick-grid" id="directRelations">'+options.map(label=>'<button type="button" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
+ (!context.only&&parents(p).length?'<p class="modal-note">More relationships through known parents</p><div class="quick-grid" id="smartRelations">'+['Brother','Sister','Grandfather','Grandmother'].map(label=>'<button type="button" data-smart-relation="'+label+'">'+label+'</button>').join('')+'</div>':!context.only?'<p class="modal-note">Add a parent first to unlock sibling and grandparent shortcuts.</p>':'')+
  (options.length?'':'<p>No more direct connections available for this card.</p>')+
  '<section id="quickFields" hidden><div class="quick-mode" role="group" aria-label="Choose member source"><button type="button" id="newConnect" aria-pressed="true">New person</button><button type="button" id="existingConnect" aria-pressed="false">Existing person</button></div>'+
- '<div class="form-field" id="quickNew"><label for="quickName">Full name</label><input id="quickName" required maxlength="80" autocomplete="off"></div>'+
+ '<div class="form-field" id="quickNew"><label for="quickName">Full name</label><input id="quickName" required maxlength="80" autocomplete="off"><div id="quickDuplicates" hidden></div></div>'+
  '<div id="quickExisting" hidden><div class="form-field"><label for="quickSearch">Find person</label><input id="quickSearch" type="search" placeholder="Search name or role" autocomplete="off"></div>'+
  '<div class="quick-results" role="group" aria-label="Matching members" id="quickResults"></div><p class="modal-note" id="quickHint"></p></div>'+
- '<label id="coParent" hidden><input type="checkbox" id="includePartner"> Also link '+esc(partner?.name)+' as a parent</label>'+
+ '<label id="coParent" hidden><input type="checkbox" id="includePartner"> Also link '+esc(partner?.name)+' as a parent (uncheck for a different parent)</label>'+
  (!owner?'<div class="form-field request-note-wrap"><label for="quickNote">Note for owner (optional)</label><input id="quickNote" maxlength="300" placeholder="e.g. Born in Jaipur, verified by family"></div>':'')+
  '<button class="primary" id="quickSave" type="submit"></button></section>'+
  '<button type="button" id="advancedAdd">Open full member form</button></form>','connect');
  document.querySelector('.modal-card').scrollTop=0;
  let label,existing=false,chosen=null;
- const buttons=$('quickForm').querySelectorAll('.quick-grid button');
+ const buttons=$('directRelations').querySelectorAll('button');
+ $('smartRelations')?.querySelectorAll('button').forEach(button=>button.onclick=()=>{const smart=button.dataset.smartRelation;if(smart==='Brother'||smart==='Sister')chooseSibling(id,smart);else chooseGrandparent(id,smart)});
  function updateResults(){
   if(!existing||!label)return;
   const eligible=members.filter(q=>canLinkExisting(p,label,q,$('includePartner').checked));
@@ -577,23 +661,27 @@ function quickConnect(id){
   $('quickExisting').hidden=!existing;
   $('quickSave').textContent=(owner?(existing?'Connect ':'Add '):(existing?'Request link: ':'Suggest '))+label.toLowerCase();
   $('quickSave').disabled=existing&&!chosen;
-  if(existing)updateResults();
+  if(existing)updateResults();else duplicateReview.update();
  }
+ const duplicateReview=mountDuplicateReview($('quickName'),$('quickDuplicates'),{canLink:q=>!!label&&canLinkExisting(p,label,q,$('includePartner').checked),onLink:q=>{chosen=q.id;setMode(true);$('quickSearch').value=q.name;updateResults()}});
  buttons.forEach(button=>button.onclick=()=>{
   label=button.textContent;chosen=null;
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
   $('quickFields').hidden=false;
   $('coParent').hidden=!partner||connections[label][0]!=='child';
-  if($('coParent').hidden)$('includePartner').checked=false;
+  $('includePartner').checked=!$('coParent').hidden;
   setMode(existing);
  });
  $('newConnect').onclick=()=>setMode(false);
  $('existingConnect').onclick=()=>{setMode(true);$('quickSearch').focus()};
- $('quickSearch').oninput=updateResults;$('includePartner').onchange=updateResults;
+ $('quickSearch').oninput=updateResults;$('includePartner').onchange=()=>{updateResults();duplicateReview.update()};
+ if(context.only&&buttons.length===1)buttons[0].click();
  $('advancedAdd').onclick=()=>editMember();
  $('quickForm').onsubmit=async e=>{
   e.preventDefault();
   if(!requireEditor('save connections'))return;
+  if(!label)return toast('Choose a relationship first.');
+  if(!existing&&!duplicateReview.approved())return toast('Review the existing names or confirm this is a different person.');
   const previous=structuredClone(members);
   const saveBtn=$('quickSave'),includePartner=$('includePartner').checked;
   const [type]=connections[label];
@@ -607,8 +695,8 @@ function quickConnect(id){
     const note=$('quickNote')?.value||'';
     members=previous;
     const payload=existing
-     ?{anchorId:p.id,anchorName:p.name,targetId:rec.id,targetName:rec.name,label,linkType:type,includePartner,targetTerms:rec.terms!==prevTarget?.terms?rec.terms:undefined,targetRole:rec.role!==prevTarget?.role?rec.role:undefined}
-     :{id:rec.id,name:rec.name,role:rec.role,gen:rec.gen,terms:rec.terms,parents:rec.parents,anchorId:p.id,anchorName:p.name,label,linkType:type,includePartner};
+     ?{anchorId:p.id,anchorName:p.name,targetId:rec.id,targetName:rec.name,label,linkType:type,includePartner,expectedPartnerId:includePartner?partner?.id:null,targetTerms:rec.terms!==prevTarget?.terms?rec.terms:undefined,targetRole:rec.role!==prevTarget?.role?rec.role:undefined}
+     :{id:rec.id,name:rec.name,role:rec.role,gen:rec.gen,terms:rec.terms,parents:rec.parents,anchorId:p.id,anchorName:p.name,label,linkType:type,includePartner,expectedPartnerId:includePartner?partner?.id:null};
     await cloud.submitChangeRequest({action:existing?'link_relation':'add_member',targetMemberId:existing?rec.id:p.id,payload,note});
     closeModal();toast('Sent to owner for approval');return;
    }
@@ -626,20 +714,41 @@ function quickConnect(id){
    if(view!=='tree')setView('tree',false);
    refresh();toast(existing?get(added).name+' connected as '+label.toLowerCase()+' of '+p.name:label+' added for '+p.name);
   }catch(err){
-   members=previous;
+   members=previous;p=get(id);
    saveBtn.disabled=false;setMode(existing);
    toast(err.message||'Could not save connection.');
   }
  };
 }
-function editMember(id){
+function editMember(id,prefill=null){
  if(!requireEditor('edit member profiles'))return;
  const owner=cloud.isOwner();
- let p=get(id)||{name:'',role:'',gen:gens().length?Math.max(0,...gens()):0,birth:'',death:'',parents:[]};
+ let base=get(id)||{name:'',role:'',gen:gens().length?Math.max(0,...gens()):0,birth:'',death:'',parents:[]};
+ let p={...base,...(prefill?.fields||{})};
  let opts=(value,filter)=>'<option value="">None</option>'+members.filter(filter).map(q=>'<option value="'+esc(q.id)+'" '+(q.id===value?'selected':'')+'>'+esc(q.name)+'</option>').join('');
  const title=owner?(id?'Edit member':'Add person'):(id?'Request profile edit':'Suggest new person');
- openModal(title,'<form id="memberForm"><div class="form-grid"><div class="form-field wide"><label for="name">Full name</label><input id="name" required maxlength="80" value="'+esc(p.name)+'"></div><div class="form-field"><label for="role">Relationship / role</label><input id="role" maxlength="80" placeholder="e.g. You, Parent, Lead" value="'+esc(p.role)+'"></div><div class="form-field"><label for="gen">Generation (automatic when linked)</label><input type="number" id="gen" min="1" max="20" value="'+(p.gen+1)+'" required></div><div class="form-field"><label for="birth">Birth year</label><input id="birth" type="number" min="1000" max="2100" value="'+esc(p.birth)+'"></div><div class="form-field"><label for="death">Death year (optional)</label><input id="death" type="number" min="1000" max="2100" value="'+esc(p.death)+'"></div><div class="form-field"><label for="terms">Family terms</label><select id="terms">'+[['','From role'],['m','Uncle, father, son'],['f','Aunt, mother, daughter'],['n','Neutral']].map(([k,v])=>'<option value="'+k+'" '+(p.terms===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="form-field"><label for="parent1">Parent 1</label><select id="parent1">'+opts(p.parents?.[0],q=>q.id!==id)+'</select></div><div class="form-field"><label for="parent2">Parent 2</label><select id="parent2">'+opts(p.parents?.[1],q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="partner">Partner</label><select id="partner">'+opts(p.spouse,q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="location">Location</label><input id="location" maxlength="100" value="'+esc(p.location)+'" placeholder="City, country"></div><div class="form-field wide"><label for="bio">About</label><textarea id="bio" rows="3" maxlength="500" placeholder="A little about this person">'+esc(p.bio)+'</textarea></div><div class="form-field wide"><label for="photo">Portrait (optional)</label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><span class="modal-note">'+(owner?'Stored privately in Supabase Storage (signed URLs only). Up to 700 KB.':'Held privately for owner approval before appearing on the tree. Up to 700 KB.')+'</span></div>'+(!owner?'<div class="form-field wide"><label for="submitterNote">Note for owner (optional)</label><input id="submitterNote" maxlength="300" placeholder="Explain what is being added or updated"></div>':'')+'</div><div class="form-actions">'+(id?'<button type="button" class="subtle-btn danger" id="deleteMember">'+(owner?'Delete':'Request delete')+'</button>':'')+'<button type="button" class="subtle-btn" id="cancelEdit">Cancel</button><button class="primary" id="saveMemberBtn" type="submit">'+(owner?'Save':'Submit for approval')+'</button></div></form>','edit');
+ openModal(title,'<form id="memberForm">'+(prefill?.trail?'<p class="modal-note"><strong>Review proposed connection:</strong> '+esc(prefill.trail)+'. Shared parents are selected below; check all details before saving.</p>':'')+'<div class="form-grid edit-profile-grid"><div class="edit-form-section wide"><strong>Identity</strong><small>Name and family role</small></div><div class="form-field wide"><label for="name">Full name</label><input id="name" required maxlength="80" value="'+esc(p.name)+'"><div id="formDuplicates" hidden></div></div><div class="form-field"><label for="role">Relationship / role</label><input id="role" maxlength="80" placeholder="e.g. You, Parent, Lead" value="'+esc(p.role)+'"></div><div class="form-field"><label for="gen">Generation</label><input type="number" id="gen" min="1" max="20" value="'+(p.gen+1)+'" required><small id="genHelp" class="modal-note">Automatically arranged when linked.</small></div><div class="edit-form-section wide"><strong>Life details</strong><small>Optional dates and family terms</small></div><div class="form-field"><label for="birth">Birth year</label><input id="birth" type="number" min="1000" max="2100" value="'+esc(p.birth)+'"></div><div class="form-field"><label for="death">Death year (optional)</label><input id="death" type="number" min="1000" max="2100" value="'+esc(p.death)+'"></div><div class="form-field"><label for="terms">Family terms</label><select id="terms">'+[['','From role'],['m','Uncle, father, son'],['f','Aunt, mother, daughter'],['n','Neutral']].map(([k,v])=>'<option value="'+k+'" '+(p.terms===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="edit-form-section wide"><strong>Family connections</strong><small>Choose known relatives; the tree adjusts automatically.</small></div><div class="form-field"><label for="parent1">Parent 1</label><select id="parent1">'+opts(p.parents?.[0],q=>q.id!==id)+'</select></div><div class="form-field"><label for="parent2">Parent 2</label><select id="parent2">'+opts(p.parents?.[1],q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="partner">Partner</label><select id="partner">'+opts(p.spouse,q=>q.id!==id)+'</select></div><div class="edit-form-section wide"><strong>About this person</strong><small>Add only details you want shared with approved family members.</small></div><div class="form-field wide"><label for="location">Location</label><input id="location" maxlength="100" value="'+esc(p.location)+'" placeholder="City, country"></div><div class="form-field wide"><label for="bio">About</label><textarea id="bio" rows="3" maxlength="500" placeholder="A little about this person">'+esc(p.bio)+'</textarea></div><div class="form-field wide"><label for="photo">Portrait (optional)</label><div id="editPortraitPreview" class="edit-portrait-preview">'+avatar(p)+'<span><strong>Choose a photo</strong><small>PNG, JPG, WebP or GIF · up to 1 MB</small></span></div><input id="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><span class="modal-note">'+(owner?'Stored privately in Supabase Storage (signed URLs only). Up to 1 MB.':'Held privately for owner approval before appearing on the tree. Up to 1 MB.')+'</span></div>'+(!owner?'<div class="form-field wide"><label for="submitterNote">Note for owner (optional)</label><input id="submitterNote" maxlength="300" placeholder="Explain what is being added or updated"></div>':'')+'</div><div class="form-actions edit-form-actions">'+(id?'<button type="button" class="subtle-btn danger" id="deleteMember">'+(owner?'Delete':'Request delete')+'</button>':'')+'<button type="button" class="subtle-btn" id="cancelEdit">Cancel</button><button class="primary" id="saveMemberBtn" type="submit">'+(owner?'Save':'Submit for approval')+'</button></div></form>','edit');
+ const duplicateReview=mountDuplicateReview($('name'),$('formDuplicates'),{excludeId:id||null,originalName:id?base.name:null});
  $('cancelEdit').onclick=closeModal;
+ function updateGenerationHelp(){
+   const parentsSelected=[...new Set([$('parent1').value,$('parent2').value].filter(Boolean))];
+   const partnerSelected=$('partner').value, hasChildren=Boolean(id&&children(get(id)).length);
+   const linked=parentsSelected.length>0||Boolean(partnerSelected)||hasChildren;
+   $('gen').readOnly=linked;
+   const candidate=parentsSelected.map(x=>get(x)?.gen).filter(Number.isInteger);
+   if(candidate.length&&candidate.every(x=>x===candidate[0])&&candidate[0]<19)$('gen').value=String(candidate[0]+2);
+   else if(!candidate.length&&partnerSelected&&get(partnerSelected))$('gen').value=String(get(partnerSelected).gen+1);
+   $('genHelp').textContent=linked?'Automatic — the connected generations are recalculated when saved.':'Choose a starting generation for an unconnected person.';
+ }
+ for(const key of ['parent1','parent2','partner'])$(key).addEventListener('change',updateGenerationHelp);
+ updateGenerationHelp();
+ $('photo').addEventListener('change',()=>{
+   clearEditPortraitPreview();const file=$('photo').files[0],host=$('editPortraitPreview');
+   if(!file)return;
+   if(file.size>1024*1024||!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)){toast('Choose a supported image up to 1 MB.');$('photo').value='';return}
+   editPortraitObjectUrl=URL.createObjectURL(file);
+   host.replaceChildren();const img=document.createElement('img');img.src=editPortraitObjectUrl;img.alt='Selected portrait preview';host.append(img,document.createTextNode(file.name.slice(0,50)));
+ });
  if(id)$('deleteMember').onclick=async()=>{
   if(!requireEditor('delete members'))return;
   if(!owner){
@@ -669,13 +778,19 @@ function editMember(id){
   let gen=+$('gen').value-1,pa=[...new Set([$('parent1').value,$('parent2').value].filter(Boolean))],sp=$('partner').value,birth=$('birth').value,death=$('death').value;
   let name=$('name').value.trim();
   if(!name)return toast('Please enter a name.');
+  if(!duplicateReview.approved())return toast('Review the existing names or confirm this is a different person.');
+  if(prefill?.sibling){
+   const plan=HierarchyRelationships.siblingPlan(members,prefill.sibling.anchorId,prefill.sibling.selectedParents,id||null);
+   if(!plan.ok)return toast(plan.reason);
+   if(plan.parents.some(parentId=>!pa.includes(parentId)))return toast('Keep the chosen shared parents and existing parent links, or cancel this shortcut.');
+  }
   if(!Number.isInteger(gen)||gen<0||gen>19)return toast('Choose a generation from 1 to 20.');
   if(pa.some(x=>!get(x)||x===id||id&&ancestorsOf(x).has(id)))return toast('A person cannot be their own ancestor.');
   if(sp&&get(sp).spouse&&get(sp).spouse!==id)return toast('That member already has a partner.');
   if(birth&&death&&+death<+birth)return toast('Death year cannot be before birth year.');
   let file=$('photo').files[0];
   if(file){
-   if(file.size>700*1024)return toast('Please select a portrait under 700 KB.');
+   if(file.size>1024*1024)return toast('Please select a portrait under 1 MB.');
    if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type))return toast('Please select a PNG, JPEG, WebP or GIF.');
   }
   const btn=$('saveMemberBtn');btn.disabled=true;btn.textContent=owner?'Saving...':'Submitting...';
@@ -689,7 +804,7 @@ function editMember(id){
     await cloud.submitChangeRequest({
      action:id?'edit_member':'add_member',
      targetMemberId:id||null,
-     payload:{id:newId,name,terms:$('terms').value,role:$('role').value.trim()||'Member',gen,birth,death,parents:pa,spouse:sp||'',location:$('location').value.trim(),bio:$('bio').value.trim(),photoPath:reqPhotoPath||undefined},
+     payload:{id:newId,name,terms:$('terms').value,role:$('role').value.trim()||'Member',gen,birth,death,parents:pa,spouse:sp||'',location:$('location').value.trim(),bio:$('bio').value.trim(),photoPath:reqPhotoPath||undefined,...(prefill?.sibling?{smartSibling:prefill.sibling}:{})},
      note:$('submitterNote')?.value||'',
     });
     closeModal();toast('Sent to owner for approval');return;
@@ -862,6 +977,49 @@ function showAppearance(id=selected){
   $('resetAppearance').onclick=async()=>{if(confirm('Reset theme, palette and custom member colors?')){appearancePrefs={...defaultAppearance};members.forEach(p=>delete p.connectionColor);updateAppearance();markChoices();if(cloud?.canEdit?.()){try{await Promise.all(members.map(p=>cloud.updateColor(p.id,null)))}catch(err){toast(err.message||'Could not reset saved colors.')}}toast('Appearance restored')}};
   $('doneAppearance').onclick=closeModal;updateSwatches();
 }
+function exportTreeBackup(){
+ if(!members.length)return toast('No records to export yet.');
+ const url=URL.createObjectURL(new Blob([JSON.stringify(members.map(({photoUrl,...p})=>p),null,2)],{type:'application/json'}));
+ let a=document.createElement('a');a.href=url;a.download='hierarchy-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ toast('Tree backup exported (profiles and links)');
+}
+function openMilestones(){
+ if(!cloud?.canView?.())return toast('Sign in to view family dates.');
+ window.HierarchyMilestones.open({openModal,members,isOwner:cloud.isOwner(),list:()=>cloud.listFamilyEvents(),save:e=>cloud.saveFamilyEvent(e),remove:id=>cloud.removeFamilyEvent(id),onToast:toast});
+}
+function openFamilyHistory(){
+ if(!cloud?.isOwner?.())return toast('Owner access required.');
+ window.HierarchyHistory.open({openModal,list:(before,limit)=>cloud.listHistory(before,limit),undo:id=>cloud.undoHistory(id),onRestored:fresh=>{members=fresh.members;pendingRemote=null;refresh();}});
+}
+function openPartnerships(id){
+ const person=get(id);if(!person||!cloud?.canView?.())return;
+ window.HierarchyPartnerships.open({openModal,person,members,isOwner:cloud.isOwner(),list:id=>cloud.listFormerPartnerships(id),end:(a,b,status,date)=>cloud.endPartnership(a,b,status,date),link:(child,parent)=>cloud.linkExistingRelation({anchorId:child,targetId:parent,type:'parent',includePartner:false}),onChanged:fresh=>{members=fresh.members;pendingRemote=null;closeModal();refresh();},onToast:toast});
+}
+function openDuplicateMerge(){
+ if(!cloud?.isOwner?.())return toast('Owner access required.');
+ window.HierarchyDuplicateMerge.open({openModal,members,merge:(keep,duplicate)=>cloud.mergeDuplicates(keep,duplicate),onMerged:fresh=>{members=fresh.members;pendingRemote=null;if(selected&&!get(selected))selected=null;closeModal();refresh();},onToast:toast,downloadBackup:exportTreeBackup});
+}
+function closeMobilePopovers(restoreFocus=false){
+ for(const [triggerId,menuId] of [['mobileViews','nav'],['treeTools','treeToolMenu']]){
+  const trigger=$(triggerId),menu=$(menuId);
+  if(menu?.classList.contains('popover-open')){menu.classList.remove('popover-open');trigger?.setAttribute('aria-expanded','false');if(restoreFocus)trigger?.focus()}
+ }
+}
+function toggleMobilePopover(trigger,menu){
+ const open=menu.classList.contains('popover-open');closeMobilePopovers();
+ if(!open){menu.classList.add('popover-open');trigger.setAttribute('aria-expanded','true')}
+}
+$('mobileViews').onclick=()=>toggleMobilePopover($('mobileViews'),$('nav'));
+$('treeTools').onclick=()=>toggleMobilePopover($('treeTools'),$('treeToolMenu'));
+document.addEventListener('click',e=>{
+ const t=e.target;
+ if(!t.closest('#mobileViews,#treeTools,#nav,#treeToolMenu'))closeMobilePopovers();
+ else if(t.closest('#nav button,#treeToolMenu button'))closeMobilePopovers();
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&document.querySelector('.popover-open')){e.preventDefault();e.stopImmediatePropagation();closeMobilePopovers(true)}
+},true);
+window.addEventListener('resize',()=>{if(!mobile())closeMobilePopovers()});
 function settings(){
  const st=cloud?.getState?.()||{};
  const roleText=st.role?st.role[0].toUpperCase()+st.role.slice(1):'Pending';
@@ -869,12 +1027,17 @@ function settings(){
   '<p class="modal-note">Private Hierarchy workspace'+(st.projectRef?' ('+esc(st.projectRef)+')':'')+'. Zero dummy data — only authorized signed-in members can view records or download private portraits via signed URLs.</p>'+
   '<div class="settings-row"><div><h3>Account & access</h3><p>'+esc(st.user?.email||'Not signed in')+' · '+esc(roleText)+'</p></div><button class="subtle-btn" id="settingsAuth">Manage</button></div>'+
   '<div class="settings-row"><div><h3>Appearance</h3><p>Choose a theme and personalize ribbon colors.</p></div><button class="subtle-btn" data-appearance>Customize</button></div>'+
-  '<div class="settings-row"><div><h3>Export backup</h3><p>Download a JSON backup of your records.</p></div><button class="subtle-btn" id="export">Export</button></div>'+
+  '<div class="settings-row"><div><h3>Export backup</h3><p>Download a JSON backup of profiles and connections only. Photos, milestones and history are not included.</p></div><button class="subtle-btn" id="export">Export</button></div>'+
   '<div class="settings-row"><div><h3>Import backup</h3><p>Restore a JSON backup into your private Supabase workspace.</p></div><button class="subtle-btn" id="import">Import</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>'+
+  '<div class="settings-row"><div><h3>Family milestones</h3><p>Birthdays, anniversaries and exact family dates.</p></div><button class="subtle-btn" id="settingsMilestones">Open</button></div>'+
+  (st.isOwner?'<div class="settings-row"><div><h3>Family history</h3><p>Review recent approved changes and safely undo a profile edit.</p></div><button class="subtle-btn" id="settingsHistory">Open</button></div><div class="settings-row"><div><h3>Review duplicate profiles</h3><p>Merge matching names only after review; conflicting details are rejected.</p></div><button class="subtle-btn" id="settingsDuplicates">Review</button></div>':'')+
   '<div class="settings-row"><div><h3>Sign out</h3><p>Clear your session from this browser.</p></div><button class="subtle-btn danger" id="settingsSignOut">Sign out</button></div>','settings');
  $('settingsAuth').onclick=()=>openAuthModal();
  $('settingsSignOut').onclick=async()=>{try{await cloud.signOut();updateCloudUI(cloud.getState());closeModal();setLocked(true);renderAuthGate('You have signed out safely.');toast('Signed out')}catch(err){toast(err.message||'Could not sign out.')}};
- $('export').onclick=()=>{if(!members.length)return toast('No records to export yet.');const url=URL.createObjectURL(new Blob([JSON.stringify(members.map(({photoUrl,...p})=>p),null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='hierarchy-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported')};
+ $('export').onclick=exportTreeBackup;
+ $('settingsMilestones').onclick=openMilestones;
+ if($('settingsHistory'))$('settingsHistory').onclick=openFamilyHistory;
+ if($('settingsDuplicates'))$('settingsDuplicates').onclick=openDuplicateMerge;
  $('import').onclick=()=>{if(!requireEditor('import records to Supabase'))return;$('importFile').click()};
  $('importFile').onchange=async()=>{
   if(!requireEditor('import records to Supabase'))return;
@@ -926,7 +1089,7 @@ function endDrag(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.point
 window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);viewport.addEventListener('wheel',e=>{e.preventDefault();let r=viewport.getBoundingClientRect();if(e.shiftKey){cancelCamera();tx-=e.deltaY;boundCamera();updateTransform()}else zoom(Math.exp(-e.deltaY*.0018),e.clientX-r.left,e.clientY-r.top)},{passive:false});
 $('fit').onclick=fit;$('focus').onclick=()=>selected&&focus(selected);$('zoomIn').onclick=()=>zoom(1.2);$('zoomOut').onclick=()=>zoom(1/1.2);$('addMember').onclick=()=>members.length&&selected?quickConnect(selected):editMember();$('mobileAdd').onclick=()=>members.length&&selected?quickConnect(selected):editMember();if($('emptyAddBtn'))$('emptyAddBtn').onclick=()=>editMember();$('authOpen').onclick=()=>openAuthModal();$('settingsOpen').onclick=settings;$('appearanceOpen').onclick=()=>showAppearance(selected);$('searchOpen').onclick=search;$('mainProfile').onclick=()=>{let p=get(selected)||members[0];if(!p)return editMember();select(p.id,true,false)};$('closeModal').onclick=closeModal;$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal()});
 viewport.addEventListener('click',e=>{if(!dragMoved&&!route.length&&!e.target.closest('.node,.empty-tree-card')&&(selected||$('inspector').classList.contains('open')))closeInspector()});
-document.addEventListener('click',e=>{let btn=e.target.closest('button');if(!btn)return;if(btn.dataset.view)setView(btn.dataset.view);else if(btn.dataset.openProfile&&!dragMoved)select(btn.dataset.openProfile,true,false);else if(btn.dataset.node&&!dragMoved){const id=btn.dataset.node,already=selected===id&&btn.closest('.node')?.classList.contains('selected');if(mobile()&&!already)select(id,false,true);else select(id,true,false)}else if(btn.dataset.arc&&!arcMoved){closePicker();select(btn.dataset.arc,true,true)}else if(btn.dataset.jump){if(!$('modal').hidden)closeModal();select(btn.dataset.jump,true,true)}else if(btn.hasAttribute('data-appearance'))showAppearance(btn.dataset.appearance||selected);else if(btn.dataset.connect)quickConnect(btn.dataset.connect);else if(btn.dataset.edit)editMember(btn.dataset.edit);else if(btn.dataset.tab){profileTab=btn.dataset.tab;renderInspector()}else if(btn.dataset.gallery){let p=get(btn.dataset.gallery);openModal(p.name,'<div class="gallery-item">'+avatar(p)+'</div><button class="edit-btn" data-jump="'+esc(p.id)+'">View in tree</button>','gallery')}});
+document.addEventListener('click',e=>{let btn=e.target.closest('button');if(!btn)return;if(btn.dataset.view)setView(btn.dataset.view);else if(btn.dataset.openProfile&&!dragMoved)select(btn.dataset.openProfile,true,false);else if(btn.dataset.node&&!dragMoved){const id=btn.dataset.node,already=selected===id&&btn.closest('.node')?.classList.contains('selected');if(mobile()&&!already)select(id,false,true);else select(id,true,false)}else if(btn.dataset.arc&&!arcMoved){closePicker();select(btn.dataset.arc,true,true)}else if(btn.dataset.jump){if(!$('modal').hidden)closeModal();select(btn.dataset.jump,true,true)}else if(btn.hasAttribute('data-appearance'))showAppearance(btn.dataset.appearance||selected);else if(btn.dataset.connect)quickConnect(btn.dataset.connect);else if(btn.dataset.partnership)openPartnerships(btn.dataset.partnership);else if(btn.dataset.edit)editMember(btn.dataset.edit);else if(btn.dataset.tab){profileTab=btn.dataset.tab;renderInspector()}else if(btn.dataset.gallery){let p=get(btn.dataset.gallery);openModal(p.name,'<div class="gallery-item">'+avatar(p)+'</div><button class="edit-btn" data-jump="'+esc(p.id)+'">View in tree</button>','gallery')}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('modal').hidden)closeModal();else if(!$('picker').hidden)closePicker();else if(selected||$('inspector').classList.contains('open'))closeInspector()}if(!$('picker').hidden&&members.length){if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}if(e.key==='Enter'&&e.target===$('pickerClose')){e.preventDefault();select(members[pickerIndex].id,true,true);closePicker()}}});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(!$('app').hidden&&view==='tree')route.length?showStep(true):initialFit();if(!$('picker').hidden&&members.length)renderArc()},100)});
 updateAppearance();updateCloudUI();setLocked(true);renderAuthGate();

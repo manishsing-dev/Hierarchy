@@ -506,7 +506,7 @@ window.HierarchyCloud = (() => {
     if (!canContribute()) throw new Error('Sign in to upload a portrait.');
     const ext = allowedMimes[file.type];
     if (!ext) throw new Error('Please select a PNG, JPEG, WebP or GIF.');
-    if (file.size > 700 * 1024) throw new Error('Please select a portrait under 700 KB.');
+    if (file.size > 1024 * 1024) throw new Error('Please select a portrait under 1 MB.');
     const safeId = String(memberId || 'entry').replace(/[^A-Za-z0-9_-]/g, '');
     const path = folder === 'requests'
       ? `requests/${user.id}/${safeId}-${Date.now()}.${ext}`
@@ -607,6 +607,65 @@ window.HierarchyCloud = (() => {
     return decodeSnapshot(data);
   }
 
+  async function listHistory(before=null,limit=30) {
+    if (!isOwner()) throw new Error('Owner access required.');
+    const { data,error }=await client.rpc('hierarchy_history_list',{p_before:before,p_limit:limit});
+    if(error) throw error;
+    return data;
+  }
+  async function undoHistory(id) {
+    if (!isOwner()) throw new Error('Owner access required.');
+    markLocalWrite();
+    const { data,error }=await client.rpc('hierarchy_history_undo',{p_event_id:String(id)});
+    if(error) throw error;
+    return decodeSnapshot(data);
+  }
+  async function listFamilyEvents() {
+    if (!canView()) throw new Error('Member access required.');
+    const { data,error,count }=await client.from('family_events')
+      .select('id,member_id,kind,title,event_date,repeats_annual',{count:'exact'})
+      .order('event_date',{ascending:true}).order('id',{ascending:true}).range(0,999);
+    if(error) throw error;
+    return {events:data||[],total:count??data?.length??0};
+  }
+  async function saveFamilyEvent(event) {
+    if (!isOwner()) throw new Error('Owner access required.');
+    const row={member_id:event.member_id,kind:event.kind,title:event.title,event_date:event.event_date,repeats_annual:Boolean(event.repeats_annual)};
+    const table=client.from('family_events');
+    const query=event.id?table.update(row).eq('id',event.id):table.insert(row);
+    const { data,error }=await query.select('id,member_id,kind,title,event_date,repeats_annual').single();
+    if(error) throw error;
+    return data;
+  }
+  async function removeFamilyEvent(id) {
+    if (!isOwner()) throw new Error('Owner access required.');
+    const {data,error}=await client.from('family_events').delete().eq('id',id).select('id').single();
+    if(error) throw error;
+    return data;
+  }
+  async function listFormerPartnerships(id) {
+    if (!canView()) throw new Error('Member access required.');
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new Error('Invalid member.');
+    const {data,error}=await client.from('family_former_partnerships').select('id,member_a,member_b,status,ended_on,recorded_at')
+      .or('member_a.eq.'+id+',member_b.eq.'+id).order('recorded_at',{ascending:false});
+    if(error) throw error;
+    return data||[];
+  }
+  async function endPartnership(person,partner,status,date) {
+    if (!isOwner()) throw new Error('Owner access required.');
+    markLocalWrite();
+    const {data,error}=await client.rpc('hierarchy_end_partnership',{p_person:person,p_partner:partner,p_status:status,p_ended_on:date});
+    if(error) throw error;
+    return decodeSnapshot(data);
+  }
+  async function mergeDuplicates(keep,duplicate) {
+    if (!isOwner()) throw new Error('Owner access required.');
+    markLocalWrite();
+    const {data,error}=await client.rpc('hierarchy_merge_duplicates',{p_keep:keep,p_duplicate:duplicate});
+    if(error) throw error;
+    return decodeSnapshot(data);
+  }
+
   // --- Change Request Queue (Contributors submit; Owner approves/rejects) ---
   async function submitChangeRequest({ action, targetMemberId, payload, note }) {
     if (!canContribute()) throw new Error('Sign in to submit a request.');
@@ -654,7 +713,18 @@ window.HierarchyCloud = (() => {
     if (!isOwner()) throw new Error('Owner access required.');
     let fresh = null;
     if (decision === 'approved') {
-      const p = req.payload || {};
+      const p = { ...(req.payload || {}) };
+      if (p.includePartner && p.expectedPartnerId) {
+        currentMembers=(await fetchAll()).members;
+        const anchor=currentMembers.find(m=>m.id===p.anchorId);
+        if(anchor?.spouse!==p.expectedPartnerId)throw new Error('The shared parent has changed. Review this connection again.');
+      }
+      if (p.smartSibling && (req.action === 'add_member' || req.action === 'edit_member')) {
+        currentMembers=(await fetchAll()).members;
+        const plan=window.HierarchyRelationships.siblingPlan(currentMembers,p.smartSibling.anchorId,p.smartSibling.selectedParents,req.action==='edit_member'?req.target_member_id:null);
+        if (!plan.ok) throw new Error(plan.reason || 'The shared parents have changed. Review the request again.');
+        p.parents=plan.parents;
+      }
       if (req.action === 'add_member') {
         const id = p.id || crypto.randomUUID();
         const photoPath = p.photoPath ? await promoteRequestPortrait(p.photoPath, id) : '';
@@ -796,6 +866,7 @@ window.HierarchyCloud = (() => {
     deleteMember,
     updateColor,
     replaceAllMembers,
+    listHistory, undoHistory, listFamilyEvents, saveFamilyEvent, removeFamilyEvent, mergeDuplicates, listFormerPartnerships, endPartnership,
     submitChangeRequest,
     listChangeRequests,
     withdrawChangeRequest,

@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node hierarchy-db-smoke.mjs" },
-  "devDependencies": { "@electric-sql/pglite": "0.6.4" }
+  "scripts": {
+    "test": "node hierarchy-db-smoke.mjs && node hierarchy-history-smoke.mjs && node --test hierarchy-relationships.test.cjs && node hierarchy-milestones.test.cjs && node hierarchy-ui-smoke.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "jsdom": "31.3.0"
+  }
 }
