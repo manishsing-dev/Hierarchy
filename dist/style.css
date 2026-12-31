@@ -186,3 +186,10 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 .node.energized{outline:3px solid #afeeff;outline-offset:3px;box-shadow:0 0 32px #6bdcff88!important}
 [data-theme=light] .node.energized{outline-color:#784de2}
 @media(max-width:520px){#trip{padding:6px;gap:1px}#trip .kinTitle{font-size:14px}#trip button{min-width:32px}#trip .avatar{width:32px;height:32px}}
+#trip .kinTitle{min-height:3.45em;display:grid;align-items:center}
+#trip #overview{height:auto;min-height:48px}
+#trip #overview small{overflow-wrap:anywhere;line-height:1.3}
+#trip #playTrace{font-size:19px}
+#trip #overview span{flex:1}
+.tree-area:has(#trip:not([hidden])) .canvas-tools{bottom:auto;top:72px}
+@media(max-width:850px){.tree-area:has(#trip:not([hidden])) .canvas-tools{top:50px}#trip #overview small{font-size:11px}}
