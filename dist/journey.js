@@ -21,7 +21,7 @@ function routeEdge(a,b){
  return route.some((q,i)=>i&&((q.id===a&&route[i-1].id===b)||(q.id===b&&route[i-1].id===a)));
 }
 const traceRates=[0.5,0.75,1,1.25,1.5,2];
-const rateKey='tiwari.trace.speed';
+const rateKey='hierarchy.trace.speed';
 let traceSpeed=1;
 try{const saved=Number(localStorage.getItem(rateKey));if(traceRates.includes(saved))traceSpeed=saved}catch{}
 function speedControls(){
@@ -41,7 +41,8 @@ document.addEventListener('click',event=>{
  if(button)changeRate(Number(button.dataset.rate));
 });
 function choosePath(){
- const a=route[0]?.id||selected;
+ if(members.length<2){toast('Add at least two people to trace a connection.');return}
+ const a=route[0]?.id||selected||members[0].id;
  const b=route.at(-1)?.id||pathBetween(a,null)?.at(-1)?.id||a;
  function field(label,id,value){return '<div class="form-field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+members.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===value?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>'}
  openModal('Trace a connection','<div class="pathFields">'+field('From','fromPerson',a)+field('To','toPerson',b)+'</div><div id="pathPreview" aria-live="polite"></div>'+ (reduceMotion.matches?'':'<div class="speedLabel">Trace speed</div>'+speedControls())+'<button class="primary" id="traceNow">'+(reduceMotion.matches?'Show path':'Animate path')+'</button>','path');
@@ -78,7 +79,9 @@ function showStep(overview=false,automatic=false){
   const id=el.dataset.node;
   el.classList.toggle('dimmed',!route.some(q=>q.id===id));
   el.classList.toggle('energized',id===selected);el.classList.toggle('selected',id===selected);el.querySelector('.node-dot')?.remove();
-  if(id===selected)el.insertAdjacentHTML('afterbegin','<i class="node-dot"></i>');
+  el.querySelector('.node-hit')?.setAttribute('aria-expanded',String(id===selected));
+  el.querySelector('.node-expand')?.setAttribute('aria-hidden',String(id!==selected));
+  if(id===selected)(el.querySelector('.node-photo-box')||el.querySelector('.node-shell')||el).insertAdjacentHTML('afterbegin','<i class="node-dot"></i>');
  }
  renderInspector();if(automatic)return;prepareConnections();updateTransform();
  const v=$('viewport'),pts=(overview?route:[current]).map(q=>positions[q.id]);

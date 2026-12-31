@@ -1,74 +1,87 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const STORAGE_BASE='https://xdawimqyoyuodadqhrxr.supabase.co/storage/v1/object/public/portraits/seed/';
 const safePhotoUrl=u=>typeof u==='string'&&/^https:\/\/[^\s"'()<>\\]+$/i.test(u);
-const seed=[
-{id:'ram',name:'Ram Prasad Tiwari',role:'Grandfather',gen:0,birth:'1928',death:'2004',terms:'m',photoUrl:STORAGE_BASE+'ram.png',photoPath:'seed/ram.png',crop:[465,128,66],parents:[],spouse:'kamla'},
-{id:'kamla',name:'Kamla Tiwari',role:'Grandmother',gen:0,birth:'1932',death:'2010',terms:'f',photoUrl:STORAGE_BASE+'kamla.png',photoPath:'seed/kamla.png',crop:[676,128,65],parents:[],spouse:'ram'},
-{id:'shiv',name:'Shiv Kumar Sharma',role:'Grandfather',gen:0,birth:'1930',death:'2001',terms:'m',photoUrl:STORAGE_BASE+'shiv.png',photoPath:'seed/shiv.png',crop:[921,128,63],parents:[],spouse:'sushila'},
-{id:'sushila',name:'Sushila Sharma',role:'Grandmother',gen:0,birth:'1935',death:'2012',terms:'f',photoUrl:STORAGE_BASE+'sushila.png',photoPath:'seed/sushila.png',crop:[1133,128,65],parents:[],spouse:'shiv'},
-{id:'amit',name:'Amit Tiwari',role:'Father',gen:1,birth:'1965',terms:'m',photoUrl:STORAGE_BASE+'amit.png',photoPath:'seed/amit.png',crop:[557,348,78],parents:['ram','kamla'],spouse:'neeta'},
-{id:'neeta',name:'Neeta Tiwari',role:'Mother',gen:1,birth:'1968',terms:'f',photoUrl:STORAGE_BASE+'neeta.png',photoPath:'seed/neeta.png',crop:[889,349,79],parents:['shiv','sushila'],spouse:'amit'},
-{id:'rohit',name:'Rohit Tiwari',role:'Brother',gen:2,birth:'1998',terms:'m',photoUrl:STORAGE_BASE+'rohit.png',photoPath:'seed/rohit.png',crop:[386,572,53],parents:['amit','neeta']},
-{id:'pooja',name:'Pooja Tiwari',role:'Sister',gen:2,birth:'2004',terms:'f',photoUrl:STORAGE_BASE+'pooja.png',photoPath:'seed/pooja.png',crop:[548,572,53],parents:['amit','neeta']},
-{id:'nitesh',name:'Nitesh Tiwari',role:'You',gen:2,birth:'2001',terms:'m',photoUrl:STORAGE_BASE+'nitesh.png',photoPath:'seed/nitesh.png',crop:[722,548,103],parents:['amit','neeta'],spouse:'ananya',bio:'Our family story starts with a single connection.'},
-{id:'ananya',name:'Ananya Singh',role:'Spouse',gen:2,birth:'2002',terms:'f',photoUrl:STORAGE_BASE+'ananya.png',photoPath:'seed/ananya.png',crop:[1063,562,79],parents:[],spouse:'nitesh'},
-{id:'aarav',name:'Aarav Tiwari',role:'Son',gen:3,birth:'2020',terms:'m',photoUrl:STORAGE_BASE+'aarav.png',photoPath:'seed/aarav.png',crop:[640,778,64],parents:['nitesh','ananya']},
-{id:'myra',name:'Myra Tiwari',role:'Daughter',gen:3,birth:'2022',terms:'f',photoUrl:STORAGE_BASE+'myra.png',photoPath:'seed/myra.png',crop:[903,778,63],parents:['nitesh','ananya']}
-];
-const STORE='tiwari-tree-v1';let members;try{const saved=JSON.parse(localStorage.getItem(STORE));members=Array.isArray(saved)&&saved.length?saved:structuredClone(seed)}catch{members=structuredClone(seed)}
-const PREFS='tiwari-appearance-v1';
+let members=[];
+const PREFS='hierarchy-appearance-v1';
 const defaultAppearance={theme:'dark',palette:'rainbow'};
 let appearancePrefs={...defaultAppearance};
 try{const p=JSON.parse(localStorage.getItem(PREFS));if(p&&['dark','light','system'].includes(p.theme))appearancePrefs.theme=p.theme;if(p&&['rainbow','members','ocean','sunset','forest'].includes(p.palette))appearancePrefs.palette=p.palette}catch{}
 const prefersLight=matchMedia('(prefers-color-scheme: light)');
 function activeTheme(){return appearancePrefs.theme==='system'?(prefersLight.matches?'light':'dark'):appearancePrefs.theme}
-function setThemeAttribute(){document.documentElement.dataset.theme=activeTheme();document.querySelector('meta[name="theme-color"]').content=activeTheme()==='light'?'#f3f1fa':'#10101c';$('appearanceOpen').textContent=activeTheme()==='light'?'☀':'◐'}
+function setThemeAttribute(){document.documentElement.dataset.theme=activeTheme();document.querySelector('meta[name="theme-color"]').content=activeTheme()==='light'?'#f3f1fa':'#10101c';if($('appearanceOpen'))$('appearanceOpen').textContent=activeTheme()==='light'?'☀':'◐'}
 setThemeAttribute();
 function saveAppearance(){try{localStorage.setItem(PREFS,JSON.stringify(appearancePrefs))}catch{toast('Appearance will reset when the page closes.')}}
-let selected=members.find(m=>m.id==='nitesh')?.id||members[0].id,view='tree',profileTab='Details',pickerIndex=0,positions={},stageW=920,stageH=760,scale=1,tx=0,ty=0,raf=0,toastTimer,modalType='',lastFocus=null,pendingRemote=null;
+let selected=null,view='tree',profileTab='Details',pickerIndex=0,positions={},stageW=920,stageH=760,scale=1,tx=0,ty=0,raf=0,toastTimer,modalType='',lastFocus=null,pendingRemote=null;
 const get=id=>members.find(p=>p.id===id),gens=()=>[...new Set(members.map(m=>m.gen))].sort((a,b)=>a-b),names=['Grandparents','Parents','You & siblings','Children','Grandchildren'];
 const mobile=()=>matchMedia('(max-width:850px)').matches;
-function save(){try{localStorage.setItem(STORE,JSON.stringify(members));return true}catch{return false}}
-function avatar(p,extra=''){let style='',initials=p?.name?.split(' ').slice(0,2).map(x=>x[0]).join('')||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';else if(p?.photo&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(p.photo))style='background-image:url('+p.photo+')';else if(p?.crop){let [x,y,w]=p.crop;style='background-image:url(assets/portraits.png);background-size:'+(1672/w*100)+'% '+(941/w*100)+'%;background-position:'+(x/(1672-w)*100)+'% '+(y/(941-w)*100)+'%'}return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
-function years(p){return p.birth?(p.death?p.birth+' – '+p.death:p.birth+' – Present'):(p.death?'Until '+p.death:'')}
-function parents(p){return (p.parents||[]).map(get).filter(Boolean)}
-function children(p){return members.filter(q=>(q.parents||[]).includes(p.id))}
-function sibling(p){return members.filter(q=>q.id!==p.id&&(p.parents||[]).some(id=>(q.parents||[]).includes(id)))}
-function related(p){let out=[];parents(p).forEach(q=>out.push([q,'Parent']));sibling(p).forEach(q=>out.push([q,'Sibling']));if(get(p.spouse))out.push([get(p.spouse),'Partner']);children(p).forEach(q=>out.push([q,'Child']));return out}
+function avatar(p,extra=''){let style='',initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
+function extractYear(v){const m=String(v||'').match(/\b(\d{4})\b/);return m?m[1]:String(v||'').trim()}
+function cardYears(p){const b=extractYear(p?.birth),d=extractYear(p?.death);if(b&&d)return b+'–'+d;if(b)return 'b. '+b;if(d)return 'd. '+d;return ''}
+function cardMedia(p){if(safePhotoUrl(p?.photoUrl))return '<div class="avatar card-photo" style="background-image:url('+esc(p.photoUrl)+')" aria-hidden="true"></div>';const c=autoColor(p?.id),initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';return '<div class="avatar card-photo avatar-monogram" style="--card-tint:'+esc(c)+'" aria-hidden="true">'+esc(initials)+'</div>'}
+function years(p){return p?.birth?(p.death?p.birth+' – '+p.death:p.birth+' – Present'):(p?.death?'Until '+p.death:'')}
+function parents(p){return (p?.parents||[]).map(get).filter(Boolean)}
+function children(p){return p?members.filter(q=>(q.parents||[]).includes(p.id)):[]}
+function sibling(p){return p?members.filter(q=>q.id!==p.id&&(p.parents||[]).some(id=>(q.parents||[]).includes(id))):[]}
+function related(p){if(!p)return [];let out=[];parents(p).forEach(q=>out.push([q,'Parent']));sibling(p).forEach(q=>out.push([q,'Sibling']));if(get(p.spouse))out.push([get(p.spouse),'Partner']);children(p).forEach(q=>out.push([q,'Child']));return out}
 function pairs(){let edges=[];members.forEach(p=>{parents(p).forEach(q=>edges.push([q,p,'Parent & child']));if(get(p.spouse)&&p.id<p.spouse)edges.push([p,get(p.spouse),'Partners'])});return edges}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2800)}
-function stats(){const stats=[['◉',members.length,'Members'],['⌘',gens().length,'Generations'],['♧',pairs().length,'Connections'],['▧',members.filter(m=>m.photoUrl||m.photo||m.crop).length,'Portraits']];$('stats').innerHTML=stats.map(([icon,n,label])=>'<div class="stat"><span class="stat-icon">'+icon+'</span><div><b>'+n+'</b><small>'+label+'</small></div></div>').join('');$('generationSummary').textContent=gens().length+' generations · '+members.length+' people';$('mainProfile').innerHTML=avatar(get('nitesh')||members[0]);$('miniAvatars').innerHTML=members.slice(0,3).map(p=>avatar(p)).join('')}
+function stats(){const gs=gens();if($('stats')){const items=[['◉',members.length,'Members'],['⌘',gs.length,'Generations'],['♧',pairs().length,'Connections'],['▧',members.filter(m=>safePhotoUrl(m.photoUrl)||m.photoPath).length,'Portraits']];$('stats').innerHTML=items.map(([icon,n,label])=>'<div class="stat"><span class="stat-icon">'+icon+'</span><div><b>'+n+'</b><small>'+label+'</small></div></div>').join('')}$('generationSummary').textContent=members.length?gs.length+' '+(gs.length===1?'gen':'gens')+' · '+members.length+' '+(members.length===1?'person':'people')+' · '+pairs().length+' links':'No records yet';const focusMember=get(selected)||members[0];$('mainProfile').innerHTML=focusMember?avatar(focusMember):'<div class="avatar" aria-hidden="true">✳</div>';$('miniAvatars').innerHTML=members.slice(0,3).map(p=>avatar(p)).join('')}
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let cords=[],partnerships=[],cameraFrame=0,flowFrame=0,baseFrame=0,inertiaFrame=0,visibleCords=[],visiblePartners=[],canvasW=0,canvasH=0,canvasDpr=1,memberSwatches=new Map();
 function layout(){
-  cancelCamera();const gs=gens(),max=Math.max(...gs.map(g=>members.filter(p=>p.gen===g).length));stageW=Math.max(880,max*170+144);positions={};
-  let html='';
-  gs.forEach(g=>{const row=members.filter(p=>p.gen===g),space=stageW-104,gap=Math.min(row.length<=2?258:204,space/row.length),total=gap*row.length,start=104+(space-total)/2+gap/2;
-    html+='<div class="gen-label" data-gen="'+g+'"><strong>Gen '+(g+1)+'</strong>'+esc(names[g+2-(members.find(q=>q.role==='You')?.gen??2)]||'Generation '+(g+1))+'</div>';
+  cancelCamera();const gs=gens(),empty=$('emptyTree');
+  if(!members.length){
+    positions={};cords=[];partnerships=[];$('nodes').innerHTML='';stageW=880;stageH=600;$('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
+    if(empty)empty.hidden=false;
+    if($('emptyAddBtn'))$('emptyAddBtn').hidden=!cloud?.canEdit?.();
+    prepareConnections();updateTransform();return;
+  }
+  if(empty)empty.hidden=true;
+  const max=Math.max(...gs.map(g=>members.filter(p=>p.gen===g).length));stageW=Math.max(880,max*188+144);positions={};
+  let html='',y=24;
+  gs.forEach(g=>{const row=members.filter(p=>p.gen===g),space=stageW-104,gap=Math.min(row.length<=2?252:row.length===3?214:188,space/row.length),total=gap*row.length,start=104+(space-total)/2+gap/2;
+    const w=row.length<=2?188:row.length===3?176:160,h=row.length<=2?198:row.length===3?188:172;
+    html+='<div class="gen-label" data-gen="'+g+'" style="top:'+(y+(h-40)/2)+'px"><strong>Gen '+(g+1)+'</strong>'+esc(names[g+2-(members.find(q=>q.role==='You')?.gen??2)]||'Generation '+(g+1))+'</div>';
     let centers=row.map((p,i)=>start+i*gap);
     if(row.length<=2){
       const anchor=row.map(p=>{const ps=(p.parents||[]).map(id=>positions[id]).filter(Boolean);return ps.length?ps.reduce((sum,q)=>sum+q.cx,0)/ps.length:null});
-      const minCenter=104+111,maxCenter=stageW-111-18,clamp=v=>Math.max(minCenter,Math.min(maxCenter,v));
+      const minCenter=104+w/2,maxCenter=stageW-w/2-18,clamp=v=>Math.max(minCenter,Math.min(maxCenter,v));
       if(row.length===1&&anchor[0]!==null)centers=[clamp(anchor[0])];
       if(row.length===2&&anchor.every(x=>x!==null)){
         const desiredGap=Math.abs(anchor[1]-anchor[0]),mid=(anchor[0]+anchor[1])/2;
-        const pairGap=Math.max(254,Math.min(desiredGap,maxCenter-minCenter)),m=Math.max(minCenter+pairGap/2,Math.min(maxCenter-pairGap/2,mid));
+        const pairGap=Math.max(248,Math.min(desiredGap,maxCenter-minCenter)),m=Math.max(minCenter+pairGap/2,Math.min(maxCenter-pairGap/2,mid));
         centers=anchor[0]<=anchor[1]?[m-pairGap/2,m+pairGap/2]:[m+pairGap/2,m-pairGap/2];
       }
     }
-    row.forEach((p,i)=>{const compact=row.length<=2,w=compact?222:row.length>3?150:176,x=centers[i]-w/2;positions[p.id]={id:p.id,x,w,g,cx:x+w/2};
-    html+='<button class="node gen-'+g+(compact?' horizontal':'')+(p.id===selected?' selected':'')+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;width:'+w+'px" aria-label="'+esc(p.name+', '+p.role)+'">'+(p.id===selected?'<i class="node-dot"></i>':'')+'<div class="portrait-slot"></div><span class="node-name">'+esc(p.name)+'</span><span class="node-role">'+esc(p.role||'Family member')+'</span>'+(years(p)?'<span class="node-years">'+esc(years(p))+'</span>':'')+'</button>'})});
+    row.forEach((p,i)=>{const x=centers[i]-w/2,isSel=p.id===selected,sub=cardYears(p),fullDates=years(p),roleLabel=p.role||'Member',loc=(p.location||'').trim(),bio=(p.bio||'').trim();
+      positions[p.id]={id:p.id,x,y,w,h,g,cx:x+w/2,cy:y+h/2};
+      const extraBits='<div class="node-expand-row"><span class="node-role-pill">'+esc(roleLabel)+'</span>'+(fullDates?'<span class="node-full-dates">'+esc(fullDates)+'</span>':'')+'</div>'+(loc?'<p class="node-extra-line">⌖ '+esc(loc)+'</p>':'')+(bio?'<p class="node-extra-bio">'+esc(bio)+'</p>':'');
+      html+='<article class="node gen-'+g+(isSel?' selected':'')+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px;--card-h:'+h+'px">'
+        +'<div class="node-shell">'
+          +'<div class="node-photo-box">'
+            +(isSel?'<i class="node-dot"></i>':'')
+            +'<div class="portrait-slot"></div>'
+            +'<div class="node-scrim" aria-hidden="true"></div>'
+            +'<div class="node-primary-row">'
+              +'<div class="node-text"><h3 class="node-name">'+esc(p.name)+'</h3>'+(sub?'<p class="node-years">'+esc(sub)+'</p>':'')+'</div>'
+              +'<button type="button" class="node-pill" data-open-profile="'+esc(p.id)+'" aria-label="Open details for '+esc(p.name)+'"><span aria-hidden="true">↗</span></button>'
+            +'</div>'
+            +'<button type="button" class="node-hit" data-node="'+esc(p.id)+'" aria-expanded="'+isSel+'" aria-label="'+esc(p.name+(sub?', '+sub:'')+', '+roleLabel)+'"></button>'
+          +'</div>'
+          +'<div class="node-expand" aria-hidden="'+(!isSel)+'">'
+            +'<div class="node-expand-inner">'
+              +extraBits
+              +'<button type="button" class="node-expand-cta" data-open-profile="'+esc(p.id)+'">View full profile <span aria-hidden="true">↗</span></button>'
+            +'</div>'
+          +'</div>'
+        +'</div>'
+      +'</article>';
+    });
+    y+=h+118;
+  });
   $('nodes').innerHTML=html;
-  // Measure the unscaled text and portrait slots before setting the row height.
-  let y=24;const all=[...$('nodes').querySelectorAll('.node')];
-  for(const g of gs){const row=all.filter(el=>positions[el.dataset.node].g===g),h=Math.max(row.length<=2?108:165,...row.map(el=>Math.ceil(el.offsetHeight)));
-    const label=$('nodes').querySelector('[data-gen="'+g+'"]');label.style.top=(y+(h-40)/2)+'px';
-    for(const el of row){const pos=positions[el.dataset.node];Object.assign(pos,{y,h,cy:y+h/2});el.style.top=y+'px';el.style.height=h+'px'}
-    y+=h+113;
-  }
-  stageH=Math.max(680,y-89);$('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
+  stageH=Math.max(680,y-94);$('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
   prepareConnections();updateTransform();
 }
 // Each branch uses a coherent palette; converging and branching streams share
@@ -198,7 +211,7 @@ function updateTransform(sync=false){
   }else if(!baseFrame)baseFrame=requestAnimationFrame(()=>{baseFrame=0;drawBase();paintFlow(performance.now());wakeFlow()});
   if(!raf)raf=requestAnimationFrame(()=>{raf=0;const v=$('viewport'),w=v.clientWidth,h=v.clientHeight;
     document.querySelectorAll('.node').forEach(el=>{const p=positions[el.dataset.node];if(!p)return;const visible=p.x*scale+tx+p.w*scale>-24&&p.x*scale+tx<w+24&&p.y*scale+ty+p.h*scale>-24&&p.y*scale+ty<h+24;
-      if(visible&&!el.querySelector('.avatar')){el.querySelector('.portrait-slot').innerHTML=avatar(get(el.dataset.node));el.classList.add('out');requestAnimationFrame(()=>{if(el.isConnected)el.classList.remove('out')})}else el.classList.toggle('out',!visible);
+      if(visible&&!el.querySelector('.avatar')){el.querySelector('.portrait-slot').innerHTML=cardMedia(get(el.dataset.node));el.classList.add('out');requestAnimationFrame(()=>{if(el.isConnected)el.classList.remove('out')})}else el.classList.toggle('out',!visible);
     })
   })
 }
@@ -210,17 +223,69 @@ function fit(animate=true){let v=$('viewport');if(!v.clientWidth)return;const s=
 function initialFit(){fit(false);if(mobile()){let v=$('viewport'),s=Math.min(.87,Math.max(.74,(v.clientHeight-18)/stageH)),p=positions[selected];cameraTo(v.clientWidth/2-(p?.cx||stageW/2)*s,v.clientHeight*.52-(p?.cy||stageH/2)*s,s,false)}}
 function zoom(f,x=$('viewport').clientWidth/2,y=$('viewport').clientHeight/2){cancelCamera();let ns=Math.max(.22,Math.min(2.1,scale*f));tx=x-(x-tx)*ns/scale;ty=y-(y-ty)*ns/scale;scale=ns;updateTransform()}
 function focus(id,animate=true){let p=positions[id],v=$('viewport');if(!p||!v.clientWidth)return;const ns=mobile()&&scale<.72?.78:scale;cameraTo(v.clientWidth/2-p.cx*ns,v.clientHeight/2-p.cy*ns,ns,animate)}
-function select(id,openDetails=false,center=true){endPath();if(!get(id))return;selected=id;profileTab='Details';if(view!=='tree'){setView('tree',false);layout()}document.querySelectorAll('.node').forEach(el=>{el.classList.toggle('selected',el.dataset.node===id);el.querySelector('.node-dot')?.remove();if(el.dataset.node===id)el.insertAdjacentHTML('afterbegin','<i class="node-dot"></i>')});renderInspector();$('inspector').scrollTop=0;if(center)focus(id);if(openDetails&&(mobile()||document.body.classList.contains('immersive')))showProfile(id)}
+function closeInspector(clearSel=true){
+ const el=$('inspector');
+ if(el){el.classList.remove('open');el.setAttribute('aria-hidden','true')}
+ if(clearSel){
+  selected=null;
+  document.querySelectorAll('.node.selected').forEach(n=>{
+   n.classList.remove('selected');
+   n.querySelector('.node-dot')?.remove();
+   n.querySelector('.node-hit')?.setAttribute('aria-expanded','false');
+   n.querySelector('.node-expand')?.setAttribute('aria-hidden','true');
+  });
+ }
+}
+function select(id,openDetails=false,center=true){
+ endPath();if(!get(id))return;
+ selected=id;profileTab='Details';
+ if(view!=='tree'){setView('tree',false);layout()}
+ document.querySelectorAll('.node').forEach(el=>{
+  const match=el.dataset.node===id;
+  el.classList.toggle('selected',match);
+  el.querySelector('.node-dot')?.remove();
+  el.querySelector('.node-hit')?.setAttribute('aria-expanded',String(match));
+  el.querySelector('.node-expand')?.setAttribute('aria-hidden',String(!match));
+  if(match)(el.querySelector('.node-photo-box')||el.querySelector('.node-shell')||el).insertAdjacentHTML('afterbegin','<i class="node-dot"></i>');
+ });
+ if(center)focus(id);
+ if(openDetails){
+  if(mobile()||document.body.classList.contains('immersive')){showProfile(id)}
+  else{renderInspector();$('inspector').classList.add('open');$('inspector').setAttribute('aria-hidden','false');$('inspector').scrollTop=0}
+ }else if($('inspector').classList.contains('open')){renderInspector();$('inspector').scrollTop=0}
+}
 function info(icon,label,value){return '<div class="info-row"><span class="info-icon">'+icon+'</span><div><strong>'+esc(label)+'</strong><p>'+esc(value||'Not added')+'</p></div></div>'}
-function profileContent(p,tab=profileTab,withTabs=true){const rel=related(p);let body='';if(tab==='Details')body=info('♙','Role',p.role||'Family member')+info('◷','Born',p.birth||'Not added')+(p.death?info('◷','Passed away',p.death):'')+info('⌖','Location',p.location)+info('◈','About',p.bio);else if(tab==='Timeline')body=(p.birth?info('◷','Born',p.birth):'')+(p.death?info('◷','Passed away',p.death):'')||'<p class="modal-note">No dates have been added.</p>';else if(tab==='Media')body='<div class="gallery-item">'+avatar(p)+'</div>';return '<div class="profile-top">'+avatar(p)+'<div><h2>'+esc(p.name)+'</h2><span class="tag '+(p.role==='You'?'you':'')+'">'+esc(p.role||'Family member')+'</span><p>'+esc(years(p))+'</p></div></div><button class="primary quick-connect" data-connect="'+esc(p.id)+'">＋ Add connection</button>'+(withTabs?'<div class="profile-tabs">'+['Details','Relations','Timeline','Media'].map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'active':'')+'">'+t+'</button>').join('')+'</div>':'')+body+((tab==='Details'||tab==='Relations')?'<div class="section-title"><h3>Family connections</h3><span>'+rel.length+' people</span></div>'+(rel.length?rel.map(([q,r])=>'<button class="relation-row" data-jump="'+esc(q.id)+'">'+avatar(q)+'<div><strong>'+esc(q.name)+'</strong><small>'+esc(r)+'</small></div><span class="chev">›</span></button>').join(''):'<p class="modal-note">No connections yet.</p>'):'')+'<button class="edit-btn color-profile" data-appearance="'+esc(p.id)+'"><i style="background:'+esc(displayedMemberColor(p))+'"></i> Connection color</button><button class="edit-btn" data-edit="'+esc(p.id)+'">Edit profile</button>'}
-function renderInspector(){let p=get(selected);if(p)$('inspector').innerHTML=profileContent(p)}
-function showProfile(id){let p=get(id);if(!p)return;openModal('Family member',profileContent(p,'Details',false),'profile')}
-function setView(v,render=true){endPath();view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('treeView').hidden=v!=='tree';$('otherView').hidden=v==='tree';if(v==='tree'){if(render){layout();renderInspector();requestAnimationFrame(initialFit)}}else{cancelCamera();cancelAnimationFrame(flowFrame);flowFrame=0;renderView()}}
-function renderView(){let el=$('otherView'),title={members:'Family members',relations:'Family relations',timeline:'Family timeline',gallery:'Family gallery'}[view],desc={members:'Explore and manage every member of your family.',relations:'See how everyone is connected across generations.',timeline:'Follow the milestones in your family history.',gallery:'A collection of familiar faces.'}[view];el.innerHTML='<div class="view-header"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+(view==='members'?'<button class="primary" id="viewAdd">＋ Add member</button>':'')+'</div><div id="viewContent"></div>';if(view==='members'){el.querySelector('#viewAdd').onclick=()=>quickConnect(selected);$('viewContent').innerHTML='<div class="filter-bar"><input id="memberSearch" type="search" placeholder="Search by name or relationship" aria-label="Search family members"><select id="genFilter" aria-label="Generation"><option value="">All generations</option>'+gens().map(g=>'<option value="'+g+'">Generation '+(g+1)+'</option>').join('')+'</select></div><div class="member-grid" id="memberGrid"></div>';$('memberSearch').oninput=memberList;$('genFilter').onchange=memberList;memberList()}else if(view==='relations'){$('viewContent').innerHTML='<div class="relation-grid">'+pairs().map(([a,b,r])=>'<button class="relation-box" data-jump="'+esc(b.id)+'">'+avatar(a)+'<span class="connector">⌁</span>'+avatar(b)+'<p>'+esc(a.name.split(' ')[0])+' & '+esc(b.name.split(' ')[0])+'<small>'+esc(r)+'</small></p></button>').join('')+'</div>'}else if(view==='timeline'){let events=members.flatMap(p=>[p.birth?[p,p.birth,'Born']:null,p.death?[p,p.death,'Remembering']:null].filter(Boolean)).sort((a,b)=>parseInt(a[1])-parseInt(b[1]));$('viewContent').innerHTML=events.length?'<div class="timeline">'+events.map(([p,y,t])=>'<button data-jump="'+esc(p.id)+'" class="event" style="width:100%;text-align:left">'+avatar(p)+'<div><p>'+esc(y)+'</p><h3>'+esc(p.name)+'</h3><p>'+t+'</p></div></button>').join('')+'</div>':'<div class="empty">Add birth years to start your family timeline.</div>'}else if(view==='gallery'){$('viewContent').innerHTML='<div class="gallery-grid">'+members.filter(p=>p.photoUrl||p.photo||p.crop).map(p=>'<button class="gallery-item" data-gallery="'+esc(p.id)+'">'+avatar(p)+'<span>'+esc(p.name)+'</span></button>').join('')+'</div>'}}
-function memberList(){const query=$('memberSearch').value.toLowerCase(),g=$('genFilter').value;const list=members.filter(p=>(g===''||p.gen===+g)&&(p.name+' '+p.role).toLowerCase().includes(query));$('memberGrid').innerHTML=list.length?list.map(p=>'<button class="member-card" data-jump="'+esc(p.id)+'">'+avatar(p)+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.role||'Family member')+' · Gen '+(p.gen+1)+'</p><p>'+esc(years(p))+'</p><span class="open-link">View in tree</span></button>').join(''):'<div class="empty">No members match your search.</div>'}
+function profileContent(p,tab=profileTab,withTabs=true){
+ const rel=related(p),owner=cloud?.isOwner?.();
+ let body='';
+ if(tab==='Details')body=info('♙','Role',p.role||'Member')+info('◷','Born',p.birth||'Not added')+(p.death?info('◷','Passed away',p.death):'')+info('⌖','Location',p.location)+info('◈','About',p.bio);
+ else if(tab==='Timeline')body=(p.birth?info('◷','Born',p.birth):'')+(p.death?info('◷','Passed away',p.death):'')||'<p class="modal-note">No dates have been added.</p>';
+ else if(tab==='Media')body='<div class="gallery-item">'+avatar(p)+'</div>';
+ const connectLabel=owner?'＋ Add connection':'＋ Request connection';
+ const editLabel=owner?'Edit profile':'Request edit';
+ return '<div class="profile-top">'+avatar(p)+'<div><h2>'+esc(p.name)+'</h2><span class="tag '+(p.role==='You'?'you':'')+'">'+esc(p.role||'Member')+'</span><p>'+esc(years(p))+'</p></div></div><button class="primary quick-connect" data-connect="'+esc(p.id)+'">'+connectLabel+'</button>'+(withTabs?'<div class="profile-tabs">'+['Details','Relations','Timeline','Media'].map(t=>'<button data-tab="'+t+'" class="'+(t===tab?'active':'')+'">'+t+'</button>').join('')+'</div>':'')+body+((tab==='Details'||tab==='Relations')?'<div class="section-title"><h3>Connections</h3><span>'+rel.length+' '+(rel.length===1?'person':'people')+'</span></div>'+(rel.length?rel.map(([q,r])=>'<button class="relation-row" data-jump="'+esc(q.id)+'">'+avatar(q)+'<div><strong>'+esc(q.name)+'</strong><small>'+esc(r)+'</small></div><span class="chev">›</span></button>').join(''):'<p class="modal-note">No connections yet.</p>'):'')+(owner?'<button class="edit-btn color-profile" data-appearance="'+esc(p.id)+'"><i style="background:'+esc(displayedMemberColor(p))+'"></i> Connection color</button>':'')+'<button class="edit-btn" data-edit="'+esc(p.id)+'">'+editLabel+'</button>';
+}
+function renderInspector(){
+ let p=get(selected);
+ if(!p){closeInspector();return}
+ $('inspector').innerHTML='<div class="drawer-head"><span>Details</span><button type="button" class="icon-btn" id="closeInspectorBtn" aria-label="Close details">×</button></div>'+profileContent(p);
+ $('closeInspectorBtn').onclick=closeInspector;
+}
+function showProfile(id){let p=get(id);if(!p)return;openModal(p.name,profileContent(p,'Details',false),'profile')}
+function setView(v,render=true){endPath();closeInspector();view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('treeView').hidden=v!=='tree';$('otherView').hidden=v==='tree';if(v==='tree'){if(render){layout();requestAnimationFrame(initialFit)}}else{cancelCamera();cancelAnimationFrame(flowFrame);flowFrame=0;renderView()}}
+function renderView(){
+ if(view==='admin'){renderAdminView();return}
+ let el=$('otherView'),owner=cloud?.isOwner?.(),title={members:'Members',relations:'Connections',timeline:'Timeline',gallery:'Gallery'}[view],desc={members:'Explore and manage every person in your Hierarchy.',relations:'See how everyone connects across generations.',timeline:'Follow milestones across your records.',gallery:'Portraits stored privately in Supabase Storage.'}[view];
+ el.innerHTML='<div class="view-header"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+(view==='members'?'<button class="primary" id="viewAdd">'+(owner?'＋ Add person':'＋ Suggest entry')+'</button>':'')+'</div><div id="viewContent"></div>';
+ if(view==='members'){el.querySelector('#viewAdd').onclick=()=>members.length&&selected?quickConnect(selected):editMember();$('viewContent').innerHTML='<div class="filter-bar"><input id="memberSearch" type="search" placeholder="Search by name or role" aria-label="Search members"><select id="genFilter" aria-label="Generation"><option value="">All generations</option>'+gens().map(g=>'<option value="'+g+'">Generation '+(g+1)+'</option>').join('')+'</select></div><div class="member-grid" id="memberGrid"></div>';$('memberSearch').oninput=memberList;$('genFilter').onchange=memberList;memberList()}
+ else if(view==='relations'){const ps=pairs();$('viewContent').innerHTML=ps.length?'<div class="relation-grid">'+ps.map(([a,b,r])=>'<button class="relation-box" data-jump="'+esc(b.id)+'">'+avatar(a)+'<span class="connector">⌁</span>'+avatar(b)+'<p>'+esc(a.name.split(' ')[0])+' & '+esc(b.name.split(' ')[0])+'<small>'+esc(r)+'</small></p></button>').join('')+'</div>':'<div class="empty">No connections yet. Add people and link them to see relationships here.</div>'}
+ else if(view==='timeline'){let events=members.flatMap(p=>[p.birth?[p,p.birth,'Born']:null,p.death?[p,p.death,'Remembering']:null].filter(Boolean)).sort((a,b)=>parseInt(a[1])-parseInt(b[1]));$('viewContent').innerHTML=events.length?'<div class="timeline">'+events.map(([p,y,t])=>'<button data-jump="'+esc(p.id)+'" class="event" style="width:100%;text-align:left">'+avatar(p)+'<div><p>'+esc(y)+'</p><h3>'+esc(p.name)+'</h3><p>'+t+'</p></div></button>').join('')+'</div>':'<div class="empty">Add birth years to start your timeline.</div>'}
+ else if(view==='gallery'){const pics=members.filter(p=>safePhotoUrl(p.photoUrl)||p.photoPath);$('viewContent').innerHTML=pics.length?'<div class="gallery-grid">'+pics.map(p=>'<button class="gallery-item" data-gallery="'+esc(p.id)+'">'+avatar(p)+'<span>'+esc(p.name)+'</span></button>').join('')+'</div>':'<div class="empty">No portraits uploaded yet. Edit a profile to upload a private portrait.</div>'}
+}
+function memberList(){const query=$('memberSearch').value.toLowerCase(),g=$('genFilter').value;const list=members.filter(p=>(g===''||p.gen===+g)&&(p.name+' '+p.role).toLowerCase().includes(query));$('memberGrid').innerHTML=list.length?list.map(p=>'<button class="member-card" data-jump="'+esc(p.id)+'">'+avatar(p)+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.role||'Member')+' · Gen '+(p.gen+1)+'</p><p>'+esc(years(p))+'</p><span class="open-link">View details</span></button>').join(''):'<div class="empty">'+(members.length?'No members match your search.':'No records yet. Click “Add person” to add your first member.')+'</div>'}
 function openModal(title,html,type=''){lastFocus=document.activeElement;modalType=type;$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modal').hidden=false;$('closeModal').focus()}
 function closeModal(){$('modal').hidden=true;modalType='';lastFocus?.focus?.();if(pendingRemote&&!route.length){const next=pendingRemote;pendingRemote=null;applyRemoteData(next)}}
-function search(){openModal('Find a family member','<input id="searchInput" class="field" type="search" placeholder="Name or relationship" style="width:100%" aria-label="Search members"><div class="search-results" id="searchResults"></div>','search');function results(){let q=$('searchInput').value.toLowerCase();$('searchResults').innerHTML=members.filter(p=>(p.name+' '+p.role).toLowerCase().includes(q)).map(p=>'<button data-jump="'+esc(p.id)+'">'+avatar(p)+'<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.role)+'</small></div></button>').join('')||'<p class="modal-note">No matching members.</p>'}$('searchInput').oninput=results;results();$('searchInput').focus()}
+function search(){openModal('Find a member','<input id="searchInput" class="field" type="search" placeholder="Name or role" style="width:100%" aria-label="Search members"><div class="search-results" id="searchResults"></div>','search');function results(){let q=$('searchInput').value.toLowerCase();$('searchResults').innerHTML=members.filter(p=>(p.name+' '+p.role).toLowerCase().includes(q)).map(p=>'<button data-jump="'+esc(p.id)+'">'+avatar(p)+'<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.role)+'</small></div></button>').join('')||'<p class="modal-note">'+(members.length?'No matching members.':'No members added yet.')+'</p>'}$('searchInput').oninput=results;results();$('searchInput').focus()}
 const connections={
  Son:['child','m'],Daughter:['child','f'],
  Father:['parent','m'],Mother:['parent','f'],
@@ -293,141 +358,201 @@ function linkExisting(p,label,q,includePartner){
  }
  return q.id;
 }
-const cloud=window.FamilyCloud;
+const cloud=window.HierarchyCloud;
 function updateCloudUI(state=cloud?.getState?.()||{}){
  const badge=$('liveBadge');
  if(badge){
   const st=state.status||'offline';
-  badge.dataset.status=st;
-  badge.textContent=st==='live'?'Live':st==='connecting'?'Connecting':'Offline';
+  badge.dataset.status=st==='unconfigured'?'offline':st;
+  badge.textContent=st==='live'?'Live':st==='connecting'?'Connecting':st==='unconfigured'?'Setup pending':'Offline';
  }
- const btn=$('authOpen'),lbl=$('authLabel'),foot=$('workspaceFootnote');
+ const owner=Boolean(state.isOwner),signed=Boolean(state.user),canView=Boolean(state.canView);
+ const btn=$('authOpen'),lbl=$('authLabel');
  if(btn&&lbl){
-  const signed=Boolean(state.user),editor=Boolean(state.isEditor);
   btn.dataset.signedIn=String(signed);
-  btn.dataset.editor=String(editor);
-  btn.title=editor?'Signed in as editor ('+(state.user?.email||'')+')':signed?'Signed in (view only)':'Sign in to edit';
+  btn.dataset.editor=String(owner);
+  const roleLabel=owner?'Owner':canView?'Contributor':signed?'Pending':'Sign in';
+  btn.title=signed?(state.user?.email||'')+' ('+roleLabel+')':'Sign in';
   btn.setAttribute('aria-label',btn.title);
-  lbl.textContent=editor?'Editing':signed?'Account':'Sign in';
+  lbl.textContent=roleLabel;
  }
- if(foot){
-  foot.textContent=state.isEditor?'Live Supabase · Editor mode':state.status==='live'?'Live Supabase · View only':'Offline cache · Reconnecting';
+ const addLbl=$('addBtnLabel');
+ if(addLbl)addLbl.textContent=owner?'Add':'Suggest';
+ const emptyAdd=$('emptyAddBtn'),emptyCopy=$('emptyTreeCopy');
+ if(emptyAdd){emptyAdd.hidden=!canView;emptyAdd.textContent=owner?'＋ Add first person':'＋ Suggest first person'}
+ if(emptyCopy)emptyCopy.textContent=owner?'No data has been added yet. Add your first person to begin building your private, live tree.':'No entries have been approved yet. Suggest the first person for the owner to review and approve.';
+ const adminBtn=$('adminNavBtn'),adminLbl=$('adminNavLabel'),adminBadge=$('adminBadge'),mobileAdmin=$('mobileAdminBtn');
+ if(adminBtn){
+  adminBtn.hidden=!canView;
+  if(adminLbl)adminLbl.textContent=owner?'Admin':'Requests';
+  const total=(state.pendingCounts?.changes||0)+(owner?(state.pendingCounts?.access||0):0);
+  if(adminBadge){adminBadge.hidden=total<1;adminBadge.textContent=String(total)}
+ }
+ if(mobileAdmin){mobileAdmin.hidden=!canView;mobileAdmin.setAttribute('aria-label',owner?'Admin approvals':'My requests')}
+ const gateSub=$('gateSubtitle');
+ if(gateSub){
+  gateSub.textContent=state.pendingInvite
+   ?'You were invited to view Hierarchy and submit entries for owner approval. Sign in or create an account to continue.'
+   :'Private, owner-approved workspace backed by Supabase. Sign in to view or contribute.';
+ }
+}
+function setLocked(locked){
+ const gate=$('authGate'),app=$('app');
+ if(gate)gate.hidden=!locked;
+ if(app)app.hidden=locked;
+ if(locked){
+  members=[];selected=null;positions={};
+  closeInspector();
+  if(typeof endPath==='function')endPath();
  }
 }
 function requireEditor(action='make changes'){
- if(cloud?.canEdit?.())return true;
- const st=cloud?.getState?.()||{};
- if(st.user){
-  openAuthModal('You are signed in as '+st.user.email+', which is currently view-only. Add this user to public.family_editors in Supabase to '+action+'.');
- }else{
-  openAuthModal('Viewing the family tree is public. Sign in with an authorized editor account to '+action+'.');
- }
+ if(cloud?.canContribute?.())return true;
+ setLocked(true);renderAuthGate('Sign in to '+action+'.');
  return false;
 }
 function applyRemoteData(data){
- if(!data||!Array.isArray(data.members)||!data.members.length)return;
+ if(!data||!Array.isArray(data.members))return;
  members=data.members;
- if(!get(selected))selected=members.find(m=>m.id==='nitesh')?.id||members[0].id;
- save();
- if(view==='tree'){stats();layout();renderInspector();if(!$('picker').hidden)renderArc()}
+ if(!members.length)selected=null;
+ else if(selected&&!get(selected))selected=null;
+ if(view==='tree'){stats();layout();if(selected&&$('inspector').classList.contains('open'))renderInspector();if(!$('picker').hidden&&members.length)renderArc()}
  else{stats();renderView()}
 }
-function openAuthModal(notice=''){
- const st=cloud?.getState?.()||{};
- if(st.user){
-  const email=esc(st.user.email||'');
-  const sql=`insert into public.family_editors (user_id, email, role)\nselect id, email, 'editor' from auth.users\nwhere lower(email) = lower('${String(st.user.email||'').replace(/'/g,"''")}');`;
-  const statusHtml=st.isEditor
-   ?'<div class="auth-status ok"><strong>Editor access active</strong><br>Signed in as '+email+(st.editorRole?' ('+esc(st.editorRole)+')':'')+'. All edits and portrait uploads save live to Supabase.</div>'
-   :'<div class="auth-status"><strong>Signed in (view only)</strong><br>'+email+' does not have edit permissions yet.'+(notice?'<br>'+esc(notice):'')+'<br>To grant edit access, run this in Supabase SQL Editor:<code class="code-snippet">'+esc(sql)+'</code></div>';
-  openModal('Family account',
-   statusHtml+
-   '<div class="cloud-meta"><span>Database: <b>'+esc(st.status==='live'?'Connected (Live)':'Offline')+'</b></span><span>·</span><span>Bucket: <b>'+esc(st.bucket||'portraits')+'</b></span></div>'+
-   '<div class="form-actions"><button type="button" class="subtle-btn" id="recheckEditor">Refresh access</button><button type="button" class="primary" id="signOutBtn">Sign out</button></div>','auth');
-  $('recheckEditor').onclick=async()=>{
-   try{
-    $('recheckEditor').disabled=true;
-    const res=await cloud.refreshEditorRole();
-    updateCloudUI(cloud.getState());
-    openAuthModal(res.isEditor?'':'Still view-only — add this account in public.family_editors first.');
-    if(res.isEditor)toast('Editor access enabled');
-   }catch(err){toast(err.message||'Could not refresh access.')}
-  };
-  $('signOutBtn').onclick=async()=>{
-   try{await cloud.signOut();updateCloudUI(cloud.getState());closeModal();toast('Signed out')}
-   catch(err){toast(err.message||'Could not sign out.')}
-  };
-  return;
- }
+function renderAuthForm(container,notice='',onSuccess=null){
  let mode='signin';
- function render(){
+ function draw(){
+  const st=cloud?.getState?.()||{};
+  if(!st.configured){
+   container.innerHTML='<div class="auth-status"><strong>Supabase setup pending</strong><br>Connect your new Supabase project (<code>msms5476m@gmail.com</code>) to activate private sign-in, database tables, private Storage, and Realtime sync.</div>';
+   return;
+  }
   const isSignup=mode==='signup';
-  openModal(isSignup?'Create family account':'Sign in to edit',
-   (notice?'<div class="auth-notice">'+esc(notice)+'</div>':'')+
+  container.innerHTML=
+   (notice?'<div class="auth-notice" style="margin-bottom:12px">'+esc(notice)+'</div>':'')+
    '<form id="authForm" class="auth-form" method="post">'+
    '<div class="form-field"><label for="authEmail">Email</label><input id="authEmail" name="email" type="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required></div>'+
    '<div class="form-field"><label for="authPassword">Password</label><div class="auth-password-wrap"><input id="authPassword" name="password" type="password" autocomplete="'+(isSignup?'new-password':'current-password')+'" minlength="6" enterkeyhint="done" required><button type="button" class="pw-toggle" id="toggleAuthPw" aria-pressed="false" aria-label="Show password">Show</button></div></div>'+
    '<div id="authMsg" class="auth-status" role="status" aria-live="polite" hidden></div>'+
    '<button class="primary" id="authSubmit" type="submit">'+(isSignup?'Create account':'Sign in')+'</button>'+
    '<div class="auth-links"><button type="button" class="link-btn" id="switchAuthMode">'+(isSignup?'Already have an account? Sign in':'Need an account? Create one')+'</button>'+
-   (isSignup?'':'<button type="button" class="link-btn" id="forgotPwBtn">Forgot password?</button>')+'</div>'+
-   '<p class="modal-note">Public viewers can browse the tree without signing in. Authorized family editors can add, edit, delete, and upload portraits live.</p></form>','auth');
-  $('toggleAuthPw').onclick=()=>{
-   const inp=$('authPassword'),show=inp.type==='password';
-   inp.type=show?'text':'password';
-   $('toggleAuthPw').setAttribute('aria-pressed',String(show));
-   $('toggleAuthPw').textContent=show?'Hide':'Show';
-   $('toggleAuthPw').setAttribute('aria-label',show?'Hide password':'Show password');
+   (isSignup?'':'<button type="button" class="link-btn" id="forgotPwBtn">Forgot password?</button>')+'</div></form>';
+  const pwToggle=container.querySelector('#toggleAuthPw'),pwInput=container.querySelector('#authPassword'),emailInput=container.querySelector('#authEmail'),msg=container.querySelector('#authMsg'),submitBtn=container.querySelector('#authSubmit');
+  pwToggle.onclick=()=>{
+   const show=pwInput.type==='password';
+   pwInput.type=show?'text':'password';
+   pwToggle.setAttribute('aria-pressed',String(show));
+   pwToggle.textContent=show?'Hide':'Show';
+   pwToggle.setAttribute('aria-label',show?'Hide password':'Show password');
   };
-  $('switchAuthMode').onclick=()=>{mode=isSignup?'signin':'signup';render()};
-  if($('forgotPwBtn'))$('forgotPwBtn').onclick=async()=>{
-   const email=$('authEmail').value.trim(),msg=$('authMsg');
-   if(!email){msg.hidden=false;msg.className='auth-status err';msg.textContent='Enter your email address first, then click Forgot password.';$('authEmail').focus();return}
-   try{
-    await cloud.resetPassword(email);
-    msg.hidden=false;msg.className='auth-status ok';msg.textContent='Password reset email sent to '+email+'.';
-   }catch(err){msg.hidden=false;msg.className='auth-status err';msg.textContent=err.message||'Could not send reset email.'}
+  container.querySelector('#switchAuthMode').onclick=()=>{mode=isSignup?'signin':'signup';draw()};
+  const forgot=container.querySelector('#forgotPwBtn');
+  if(forgot)forgot.onclick=async()=>{
+   const email=emailInput.value.trim();
+   if(!email){msg.hidden=false;msg.className='auth-status err';msg.textContent='Enter your email address first, then click Forgot password.';emailInput.focus();return}
+   try{await cloud.resetPassword(email);msg.hidden=false;msg.className='auth-status ok';msg.textContent='Password reset email sent to '+email+'.'}
+   catch(err){msg.hidden=false;msg.className='auth-status err';msg.textContent=err.message||'Could not send reset email.'}
   };
-  $('authForm').onsubmit=async e=>{
+  container.querySelector('#authForm').onsubmit=async e=>{
    e.preventDefault();
-   const email=$('authEmail').value.trim(),pw=$('authPassword').value,btn=$('authSubmit'),msg=$('authMsg');
-   btn.disabled=true;btn.textContent=isSignup?'Creating...':'Signing in...';msg.hidden=true;
+   const email=emailInput.value.trim(),pw=pwInput.value;
+   submitBtn.disabled=true;submitBtn.textContent=isSignup?'Creating...':'Signing in...';msg.hidden=true;
    try{
     if(isSignup){
      const res=await cloud.signUp(email,pw);
      updateCloudUI(cloud.getState());
      if(res.needsConfirmation){
       msg.hidden=false;msg.className='auth-status ok';msg.textContent='Account created! Check '+email+' to confirm your email, then sign in.';
-      btn.disabled=false;btn.textContent='Create account';
-     }else{
-      openAuthModal();toast('Account created');
-     }
+      submitBtn.disabled=false;submitBtn.textContent='Create account';
+     }else if(onSuccess)onSuccess(res.state);
     }else{
      const state=await cloud.signIn(email,pw);
      updateCloudUI(state);
-     if(state.isEditor){closeModal();toast('Signed in · Live editing enabled')}
-     else openAuthModal();
+     if(onSuccess)onSuccess(state);
     }
    }catch(err){
     msg.hidden=false;msg.className='auth-status err';msg.textContent=err.message||'Authentication failed.';
-    btn.disabled=false;btn.textContent=isSignup?'Create account':'Sign in';
+    submitBtn.disabled=false;submitBtn.textContent=isSignup?'Create account':'Sign in';
    }
   };
-  $('authEmail').focus();
+  emailInput.focus();
  }
- render();
+ draw();
+}
+async function renderAuthGate(notice=''){
+ const host=$('gateContent'),st=cloud?.getState?.()||{};
+ if(!host)return;
+ if(st.user&&!st.canView){
+  const email=esc(st.user.email||'');
+  const existingReq=await cloud.getOwnAccessRequest().catch(()=>null);
+  const reqStatus=existingReq?.status;
+  if(reqStatus==='rejected'){
+   host.innerHTML='<div class="auth-status err"><strong>Access request declined</strong><br>'+email+' was not approved for this private workspace.</div>'+
+    '<div class="form-actions"><button type="button" class="primary" id="gateSignOut">Sign out</button></div>';
+  }else if(reqStatus==='pending'){
+   host.innerHTML='<div class="auth-status ok"><strong>Waiting for owner approval</strong><br>Your request for '+email+' has been sent to the Hierarchy owner. Once approved, you can view the tree and submit entries for review.</div>'+
+    '<div class="form-actions"><button type="button" class="subtle-btn" id="gateRefresh">Check status</button><button type="button" class="primary" id="gateSignOut">Sign out</button></div>';
+  }else{
+   host.innerHTML='<div class="auth-status"><strong>Request access</strong><br>Signed in as '+email+'. This workspace is private — ask the owner to approve your account, or open a shareable invite link.</div>'+
+    '<form id="accessReqForm" class="auth-form" style="margin-top:14px"><div class="form-field"><label for="accessNote">Who are you? (optional note for owner)</label><input id="accessNote" maxlength="300" placeholder="e.g. Cousin from Delhi"></div>'+
+    '<button class="primary" type="submit" id="accessReqBtn">Send access request</button></form>'+
+    '<div class="form-actions"><button type="button" class="subtle-btn" id="gateRefresh">Check status</button><button type="button" class="subtle-btn" id="gateSignOut">Sign out</button></div>';
+   host.querySelector('#accessReqForm').onsubmit=async e=>{
+    e.preventDefault();
+    const b=host.querySelector('#accessReqBtn');b.disabled=true;
+    try{await cloud.submitAccessRequest(host.querySelector('#accessNote').value);renderAuthGate();toast('Access request sent to owner')}
+    catch(err){b.disabled=false;toast(err.message||'Could not send request.')}
+   };
+  }
+  const refBtn=host.querySelector('#gateRefresh');
+  if(refBtn)refBtn.onclick=async()=>{
+   try{
+    await cloud.refreshRole();
+    const ns=cloud.getState();updateCloudUI(ns);
+    if(ns.canView){const data=await cloud.fetchAll();setLocked(false);applyRemoteData(data);requestAnimationFrame(initialFit)}
+    else renderAuthGate();
+   }catch(err){toast(err.message||'Could not check status.')}
+  };
+  host.querySelector('#gateSignOut').onclick=async()=>{
+   await cloud.signOut();updateCloudUI(cloud.getState());renderAuthGate();toast('Signed out');
+  };
+  return;
+ }
+ renderAuthForm(host,notice,st2=>{
+  if(st2?.canView){setLocked(false);toast(st2.isOwner?'Welcome back, Owner':'Joined Hierarchy')}
+  else renderAuthGate();
+ });
+}
+function openAuthModal(notice=''){
+ const st=cloud?.getState?.()||{};
+ if(!st.user||!st.canView){setLocked(true);renderAuthGate(notice);return}
+ const email=esc(st.user.email||'');
+ const roleText=st.isOwner?'Owner (full control & approvals)':'Contributor (entries require owner approval)';
+ openModal('Hierarchy account',
+  '<div class="auth-status ok"><strong>'+esc(roleText)+'</strong><br>Signed in as '+email+'. All records and portraits are private.</div>'+
+  (notice?'<div class="auth-notice" style="margin-top:12px">'+esc(notice)+'</div>':'')+
+  '<div class="cloud-meta" style="margin-top:12px"><span>Storage: <b>Private (Signed URLs)</b></span><span>·</span><span>Status: <b>'+esc(st.status==='live'?'Live':'Offline')+'</b></span></div>'+
+  '<div class="form-actions">'+(st.isOwner?'<button type="button" class="subtle-btn" id="goAdminBtn">Open Admin</button>':'<button type="button" class="subtle-btn" id="goAdminBtn">My Requests</button>')+'<button type="button" class="primary" id="signOutBtn">Sign out</button></div>','auth');
+ $('goAdminBtn').onclick=()=>{closeModal();setView('admin')};
+ $('signOutBtn').onclick=async()=>{
+  try{await cloud.signOut();updateCloudUI(cloud.getState());closeModal();setLocked(true);renderAuthGate('You have signed out safely.');toast('Signed out')}
+  catch(err){toast(err.message||'Could not sign out.')}
+ };
 }
 function quickConnect(id){
- if(!requireEditor('add or link family connections'))return;
+ if(!requireEditor('add or link connections'))return;
+ if(!members.length||!get(id)){editMember();return}
+ const owner=cloud.isOwner();
  const p=get(id),partner=get(p.spouse),options=choicesFor(p);
- openModal('Add connection','<form id="quickForm"><p>Who would you like to connect to <strong>'+esc(p.name)+'</strong>?</p>'+
+ openModal(owner?'Add connection':'Request connection','<form id="quickForm"><p>'+(owner?'Who would you like to connect to ':'Suggest a connection for ')+'<strong>'+esc(p.name)+'</strong>?</p>'+
  '<div class="quick-grid">'+options.map(label=>'<button type="button" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
  (options.length?'':'<p>No more direct connections available for this card.</p>')+
- '<section id="quickFields" hidden><div class="quick-mode" role="group" aria-label="Choose member source"><button type="button" id="newConnect" aria-pressed="true">New member</button><button type="button" id="existingConnect" aria-pressed="false">Existing member</button></div>'+
+ '<section id="quickFields" hidden><div class="quick-mode" role="group" aria-label="Choose member source"><button type="button" id="newConnect" aria-pressed="true">New person</button><button type="button" id="existingConnect" aria-pressed="false">Existing person</button></div>'+
  '<div class="form-field" id="quickNew"><label for="quickName">Full name</label><input id="quickName" required maxlength="80" autocomplete="off"></div>'+
- '<div id="quickExisting" hidden><div class="form-field"><label for="quickSearch">Find family member</label><input id="quickSearch" type="search" placeholder="Search name or role" autocomplete="off"></div>'+
+ '<div id="quickExisting" hidden><div class="form-field"><label for="quickSearch">Find person</label><input id="quickSearch" type="search" placeholder="Search name or role" autocomplete="off"></div>'+
  '<div class="quick-results" role="group" aria-label="Matching members" id="quickResults"></div><p class="modal-note" id="quickHint"></p></div>'+
  '<label id="coParent" hidden><input type="checkbox" id="includePartner"> Also link '+esc(partner?.name)+' as a parent</label>'+
+ (!owner?'<div class="form-field request-note-wrap"><label for="quickNote">Note for owner (optional)</label><input id="quickNote" maxlength="300" placeholder="e.g. Born in Jaipur, verified by family"></div>':'')+
  '<button class="primary" id="quickSave" type="submit"></button></section>'+
  '<button type="button" id="advancedAdd">Open full member form</button></form>','connect');
  document.querySelector('.modal-card').scrollTop=0;
@@ -439,8 +564,8 @@ function quickConnect(id){
   if(!eligible.some(q=>q.id===chosen))chosen=null;
   const query=$('quickSearch').value.trim().toLowerCase();
   const results=eligible.filter(q=>(q.name+' '+(q.role||'')).toLowerCase().includes(query));
-  $('quickResults').innerHTML=results.map(q=>'<button type="button" data-link-existing="'+esc(q.id)+'" aria-pressed="'+(q.id===chosen)+'">'+avatar(q)+'<span><strong>'+esc(q.name)+'</strong><small>'+esc(q.role||'Family member')+' · Gen '+(q.gen+1)+'</small></span></button>').join('');
-  $('quickHint').textContent=!eligible.length?'No eligible members. Existing links, family generation and parent or partner limits are checked.':!results.length?'No matching names. Try another search.':chosen?'Selected: '+get(chosen).name:eligible.length+' eligible '+(eligible.length===1?'member':'members');
+  $('quickResults').innerHTML=results.map(q=>'<button type="button" data-link-existing="'+esc(q.id)+'" aria-pressed="'+(q.id===chosen)+'">'+avatar(q)+'<span><strong>'+esc(q.name)+'</strong><small>'+esc(q.role||'Member')+' · Gen '+(q.gen+1)+'</small></span></button>').join('');
+  $('quickHint').textContent=!eligible.length?'No eligible members. Existing links, generation and parent or partner limits are checked.':!results.length?'No matching names. Try another search.':chosen?'Selected: '+get(chosen).name:eligible.length+' eligible '+(eligible.length===1?'member':'members');
   $('quickResults').querySelectorAll('button').forEach(b=>b.onclick=()=>{chosen=b.dataset.linkExisting;updateResults()});
   $('quickSave').disabled=!chosen;
  }
@@ -450,7 +575,7 @@ function quickConnect(id){
   $('existingConnect').setAttribute('aria-pressed',String(existing));
   $('quickNew').hidden=existing;$('quickName').required=!existing;
   $('quickExisting').hidden=!existing;
-  $('quickSave').textContent=(existing?'Connect ':'Add ')+label.toLowerCase();
+  $('quickSave').textContent=(owner?(existing?'Connect ':'Add '):(existing?'Request link: ':'Suggest '))+label.toLowerCase();
   $('quickSave').disabled=existing&&!chosen;
   if(existing)updateResults();
  }
@@ -475,29 +600,29 @@ function quickConnect(id){
   const wasGenZero=type==='parent'&&p.gen===0;
   const prevTarget=existing?structuredClone(get(chosen)):null;
   const added=existing?linkExisting(p,label,get(chosen),includePartner):linkRelative(p,label,$('quickName').value,includePartner);
-  if(!added)return toast(existing?'Choose an eligible family member.':'Please enter a name.');
-  saveBtn.disabled=true;saveBtn.textContent='Saving...';
+  if(!added)return toast(existing?'Choose an eligible member.':'Please enter a name.');
+  saveBtn.disabled=true;saveBtn.textContent=owner?'Saving...':'Sending...';
   try{
+   if(!owner){
+    const rec=get(added);
+    const note=$('quickNote')?.value||'';
+    members=previous;
+    const payload=existing
+     ?{anchorId:p.id,anchorName:p.name,targetId:rec.id,targetName:rec.name,label,linkType:type,includePartner,targetTerms:rec.terms!==prevTarget?.terms?rec.terms:undefined,targetRole:rec.role!==prevTarget?.role?rec.role:undefined}
+     :{id:rec.id,name:rec.name,role:rec.role,gen:rec.gen,terms:rec.terms,parents:rec.parents,anchorId:p.id,anchorName:p.name,label,linkType:type,shiftGens:wasGenZero,includePartner};
+    await cloud.submitChangeRequest({action:existing?'link_relation':'add_member',targetMemberId:existing?rec.id:p.id,payload,note});
+    closeModal();toast('Sent to owner for approval');return;
+   }
    const fresh=existing
     ?await cloud.linkExistingRelation({
-     anchorId:p.id,
-     targetId:added,
-     type,
-     includePartner,
-     partnerId:partner?.id,
-     allMembers:members,
+     anchorId:p.id,targetId:added,type,includePartner,partnerId:partner?.id,allMembers:members,
      targetTerms:get(added).terms!==prevTarget?.terms?get(added).terms:undefined,
      targetRole:get(added).role!==prevTarget?.role?get(added).role:undefined,
     })
     :await cloud.createMemberWithLinks({
-     member:get(added),
-     allMembers:members,
-     type,
-     anchorId:p.id,
-     shiftGens:wasGenZero,
-     includePartner,
+     member:get(added),allMembers:members,type,anchorId:p.id,shiftGens:wasGenZero,includePartner,
     });
-   members=fresh.members;save();
+   members=fresh.members;
    selected=added;profileTab='Details';closeModal();
    if(view!=='tree')setView('tree',false);
    refresh();toast(existing?get(added).name+' connected as '+label.toLowerCase()+' of '+p.name:label+' added for '+p.name);
@@ -509,21 +634,31 @@ function quickConnect(id){
  };
 }
 function editMember(id){
- if(!requireEditor('edit family profiles'))return;
- let p=get(id)||{name:'',role:'',gen:Math.max(0,...gens()),birth:'',death:'',parents:[]};
+ if(!requireEditor('edit member profiles'))return;
+ const owner=cloud.isOwner();
+ let p=get(id)||{name:'',role:'',gen:gens().length?Math.max(0,...gens()):0,birth:'',death:'',parents:[]};
  let opts=(value,filter)=>'<option value="">None</option>'+members.filter(filter).map(q=>'<option value="'+esc(q.id)+'" '+(q.id===value?'selected':'')+'>'+esc(q.name)+'</option>').join('');
- openModal(id?'Edit family member':'Add family member','<form id="memberForm"><div class="form-grid"><div class="form-field wide"><label for="name">Full name</label><input id="name" required maxlength="80" value="'+esc(p.name)+'"></div><div class="form-field"><label for="role">Relationship / role</label><input id="role" maxlength="80" placeholder="e.g. Mother" value="'+esc(p.role)+'"></div><div class="form-field"><label for="gen">Generation</label><input type="number" id="gen" min="1" max="20" value="'+(p.gen+1)+'" required></div><div class="form-field"><label for="birth">Birth year</label><input id="birth" type="number" min="1000" max="2100" value="'+esc(p.birth)+'"></div><div class="form-field"><label for="death">Death year (optional)</label><input id="death" type="number" min="1000" max="2100" value="'+esc(p.death)+'"></div><div class="form-field"><label for="terms">Family terms</label><select id="terms">'+[['','From role'],['m','Uncle, father, son'],['f','Aunt, mother, daughter'],['n','Neutral']].map(([k,v])=>'<option value="'+k+'" '+(p.terms===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="form-field"><label for="parent1">Parent 1</label><select id="parent1">'+opts(p.parents?.[0],q=>q.id!==id)+'</select></div><div class="form-field"><label for="parent2">Parent 2</label><select id="parent2">'+opts(p.parents?.[1],q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="partner">Partner</label><select id="partner">'+opts(p.spouse,q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="location">Location</label><input id="location" maxlength="100" value="'+esc(p.location)+'" placeholder="City, country"></div><div class="form-field wide"><label for="bio">About</label><textarea id="bio" rows="3" maxlength="500" placeholder="A little about this person">'+esc(p.bio)+'</textarea></div><div class="form-field wide"><label for="photo">Portrait (optional)</label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><span class="modal-note">Uploaded live to Supabase Storage. Up to 700 KB per image.</span></div></div><div class="form-actions">'+(id?'<button type="button" class="subtle-btn danger" id="deleteMember">Delete</button>':'')+'<button type="button" class="subtle-btn" id="cancelEdit">Cancel</button><button class="primary" id="saveMemberBtn" type="submit">Save member</button></div></form>','edit');
+ const title=owner?(id?'Edit member':'Add person'):(id?'Request profile edit':'Suggest new person');
+ openModal(title,'<form id="memberForm"><div class="form-grid"><div class="form-field wide"><label for="name">Full name</label><input id="name" required maxlength="80" value="'+esc(p.name)+'"></div><div class="form-field"><label for="role">Relationship / role</label><input id="role" maxlength="80" placeholder="e.g. You, Parent, Lead" value="'+esc(p.role)+'"></div><div class="form-field"><label for="gen">Generation</label><input type="number" id="gen" min="1" max="20" value="'+(p.gen+1)+'" required></div><div class="form-field"><label for="birth">Birth year</label><input id="birth" type="number" min="1000" max="2100" value="'+esc(p.birth)+'"></div><div class="form-field"><label for="death">Death year (optional)</label><input id="death" type="number" min="1000" max="2100" value="'+esc(p.death)+'"></div><div class="form-field"><label for="terms">Family terms</label><select id="terms">'+[['','From role'],['m','Uncle, father, son'],['f','Aunt, mother, daughter'],['n','Neutral']].map(([k,v])=>'<option value="'+k+'" '+(p.terms===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="form-field"><label for="parent1">Parent 1</label><select id="parent1">'+opts(p.parents?.[0],q=>q.id!==id)+'</select></div><div class="form-field"><label for="parent2">Parent 2</label><select id="parent2">'+opts(p.parents?.[1],q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="partner">Partner</label><select id="partner">'+opts(p.spouse,q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="location">Location</label><input id="location" maxlength="100" value="'+esc(p.location)+'" placeholder="City, country"></div><div class="form-field wide"><label for="bio">About</label><textarea id="bio" rows="3" maxlength="500" placeholder="A little about this person">'+esc(p.bio)+'</textarea></div><div class="form-field wide"><label for="photo">Portrait (optional)</label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><span class="modal-note">'+(owner?'Stored privately in Supabase Storage (signed URLs only). Up to 700 KB.':'Held privately for owner approval before appearing on the tree. Up to 700 KB.')+'</span></div>'+(!owner?'<div class="form-field wide"><label for="submitterNote">Note for owner (optional)</label><input id="submitterNote" maxlength="300" placeholder="Explain what is being added or updated"></div>':'')+'</div><div class="form-actions">'+(id?'<button type="button" class="subtle-btn danger" id="deleteMember">'+(owner?'Delete':'Request delete')+'</button>':'')+'<button type="button" class="subtle-btn" id="cancelEdit">Cancel</button><button class="primary" id="saveMemberBtn" type="submit">'+(owner?'Save':'Submit for approval')+'</button></div></form>','edit');
  $('cancelEdit').onclick=closeModal;
  if(id)$('deleteMember').onclick=async()=>{
   if(!requireEditor('delete members'))return;
-  if(members.length===1){toast('Keep at least one member in the tree.');return}
-  if(!confirm('Delete '+p.name+' and their connections from this tree?'))return;
+  if(!owner){
+   const note=$('submitterNote')?.value||'';
+   if(!confirm('Ask the owner to remove '+p.name+' from Hierarchy?'))return;
+   $('deleteMember').disabled=true;
+   try{
+    await cloud.submitChangeRequest({action:'delete_member',targetMemberId:id,payload:{name:p.name,role:p.role,gen:p.gen},note});
+    closeModal();toast('Removal request sent to owner');
+   }catch(err){$('deleteMember').disabled=false;toast(err.message||'Could not submit request.')}
+   return;
+  }
+  if(!confirm('Delete '+p.name+' and their connections permanently from Supabase?'))return;
   $('deleteMember').disabled=true;
   try{
    const fresh=await cloud.deleteMember(id,p.photoPath);
    members=fresh.members;
-   if(selected===id||!get(selected))selected=members[0].id;
-   save();closeModal();refresh();toast('Member removed');
+   selected=null;closeInspector();closeModal();refresh();toast('Member removed');
   }catch(err){
    $('deleteMember').disabled=false;
    toast(err.message||'Could not delete member.');
@@ -545,87 +680,220 @@ function editMember(id){
    if(file.size>700*1024)return toast('Please select a portrait under 700 KB.');
    if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type))return toast('Please select a PNG, JPEG, WebP or GIF.');
   }
-  const btn=$('saveMemberBtn');btn.disabled=true;btn.textContent='Saving...';
+  const btn=$('saveMemberBtn');btn.disabled=true;btn.textContent=owner?'Saving...':'Submitting...';
   const previous=structuredClone(members);
   const oldSpouseId=p.spouse||null;
-  const oldSpouseOfNewSpouseId=sp?members.find(q=>q.spouse===(id||'')&&q.id!==sp)?.id||null:null;
   let newId=id||crypto.randomUUID(),photoUrl=p.photoUrl||'',photoPath=p.photoPath||'',oldPhotoToDelete=null;
   try{
+   if(!owner){
+    let reqPhotoPath='';
+    if(file){const up=await cloud.uploadPortrait(newId,file,'requests');reqPhotoPath=up.photoPath}
+    await cloud.submitChangeRequest({
+     action:id?'edit_member':'add_member',
+     targetMemberId:id||null,
+     payload:{id:newId,name,terms:$('terms').value,role:$('role').value.trim()||'Member',gen,birth,death,parents:pa,spouse:sp||'',location:$('location').value.trim(),bio:$('bio').value.trim(),photoPath:reqPhotoPath||undefined},
+     note:$('submitterNote')?.value||'',
+    });
+    closeModal();toast('Sent to owner for approval');return;
+   }
    if(file){
-    const uploaded=await cloud.uploadPortrait(newId,file);
+    const uploaded=await cloud.uploadPortrait(newId,file,'members');
     oldPhotoToDelete=photoPath;
     photoUrl=uploaded.photoUrl;
     photoPath=uploaded.photoPath;
    }
-   let next={...p,id:newId,name,terms:$('terms').value,role:$('role').value.trim()||'Family member',gen,birth,death,parents:pa,spouse:sp||undefined,location:$('location').value.trim(),bio:$('bio').value.trim(),photoUrl,photoPath,photo:undefined};
+   let next={...p,id:newId,name,terms:$('terms').value,role:$('role').value.trim()||'Member',gen,birth,death,parents:pa,spouse:sp||undefined,location:$('location').value.trim(),bio:$('bio').value.trim(),photoUrl,photoPath};
    members.forEach(q=>{if(q.spouse===newId&&q.id!==sp)delete q.spouse;if(q.id===sp)q.spouse=newId});
    if(id)members=members.map(q=>q.id===id?next:q);else members.push(next);
-   const fresh=await cloud.saveMember({member:next,isNew:!id,oldSpouseId,oldSpouseOfNewSpouseId,allMembers:members});
+   const fresh=await cloud.saveMember({member:next,isNew:!id,oldSpouseId,allMembers:members});
    if(oldPhotoToDelete)await cloud.deletePortrait(oldPhotoToDelete);
-   members=fresh.members;selected=newId;save();closeModal();refresh();toast('Family member saved');
+   members=fresh.members;selected=newId;closeModal();refresh();toast('Saved to Hierarchy');
   }catch(err){
    members=previous;
-   btn.disabled=false;btn.textContent='Save member';
+   btn.disabled=false;btn.textContent=owner?'Save':'Submit for approval';
    toast(err.message||'Could not save member.');
   }
  };
 }
-function refresh(){endPath();stats();if(view==='tree'){layout();renderInspector();initialFit();focus(selected)}else renderView()}
+let adminTab='pending',lastGeneratedInvite=null;
+function formatWhen(ts){try{return new Date(ts).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}catch{return ts||''}}
+function describeRequest(r){
+ const p=r.payload||{};
+ const parts=[];
+ if(p.role)parts.push(['Role',p.role]);
+ if(p.gen!==undefined)parts.push(['Generation','Gen '+(Number(p.gen)+1)]);
+ if(p.birth)parts.push(['Birth',p.birth]);
+ if(p.death)parts.push(['Death',p.death]);
+ if(p.location)parts.push(['Location',p.location]);
+ if(p.anchorName)parts.push(['Connected to',p.anchorName+(p.label?' ('+p.label+')':'')]);
+ if(p.bio)parts.push(['About',p.bio]);
+ if(Array.isArray(p.parents)&&p.parents.length)parts.push(['Parents',p.parents.map(id=>get(id)?.name||id).join(', ')]);
+ if(p.spouse)parts.push(['Partner',get(p.spouse)?.name||p.spouse]);
+ return parts;
+}
+async function renderAdminView(){
+ const el=$('otherView'),owner=cloud?.isOwner?.();
+ if(!cloud?.canView?.()){setLocked(true);renderAuthGate();return}
+ if(!owner){
+  el.innerHTML='<div class="view-header"><div><h1>My Requests</h1><p>Track entries you submitted to the Hierarchy owner for approval.</p></div><button class="primary" id="myReqAdd">＋ Suggest entry</button></div><div id="adminBody"><p class="modal-note">Loading requests...</p></div>';
+  el.querySelector('#myReqAdd').onclick=()=>editMember();
+  try{
+   const reqs=await cloud.listChangeRequests();
+   const body=el.querySelector('#adminBody');
+   body.innerHTML=reqs.length?'<div class="admin-list">'+reqs.map(r=>'<article class="admin-card"><div class="admin-card-head"><div><h3>'+esc(r.payload?.name||get(r.target_member_id)?.name||'Connection request')+'</h3><div class="admin-card-meta"><span class="admin-badge '+esc(r.action)+'">'+esc(r.action.replace('_',' '))+'</span><span class="admin-badge '+esc(r.status)+'">'+esc(r.status)+'</span><span>'+esc(formatWhen(r.created_at))+'</span></div></div>'+(r.previewUrl?'<img class="req-avatar" src="'+esc(r.previewUrl)+'" alt="Proposed portrait">':'')+'</div>'+
+    '<div class="admin-diff">'+describeRequest(r).map(([k,v])=>'<div><small>'+esc(k)+'</small>'+esc(v)+'</div>').join('')+'</div>'+
+    (r.submitter_note?'<p class="modal-note">Your note: '+esc(r.submitter_note)+'</p>':'')+
+    (r.reviewer_note?'<p class="modal-note"><strong>Owner note:</strong> '+esc(r.reviewer_note)+'</p>':'')+
+    (r.status==='pending'?'<div class="admin-actions"><button class="subtle-btn danger" data-withdraw="'+esc(r.id)+'" data-photo="'+esc(r.payload?.photoPath||'')+'">Withdraw request</button></div>':'')+'</article>').join('')+'</div>':'<div class="empty">You have not submitted any requests yet. Click “Suggest entry” to propose a new person or edit.</div>';
+   body.querySelectorAll('[data-withdraw]').forEach(btn=>btn.onclick=async()=>{
+    if(!confirm('Withdraw this pending request?'))return;
+    try{await cloud.withdrawChangeRequest(btn.dataset.withdraw,btn.dataset.photo);toast('Request withdrawn');renderAdminView()}
+    catch(err){toast(err.message||'Could not withdraw request.')}
+   });
+  }catch(err){el.querySelector('#adminBody').innerHTML='<div class="empty">'+esc(err.message||'Could not load requests.')+'</div>'}
+  return;
+ }
+ el.innerHTML='<div class="view-header"><div><h1>Admin & Approvals</h1><p>Only you (owner) can approve entries, manage contributors, and issue shareable invite links.</p></div></div>'+
+  '<div class="admin-tabs" role="tablist">'+
+  [['pending','Pending Entries'],['links','Share Links'],['access','People & Access'],['history','History']].map(([k,lbl])=>'<button type="button" role="tab" data-admin-tab="'+k+'" aria-selected="'+(adminTab===k)+'">'+lbl+'</button>').join('')+
+  '</div><div id="adminBody"><p class="modal-note">Loading...</p></div>';
+ el.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>{adminTab=b.dataset.adminTab;renderAdminView()});
+ const body=el.querySelector('#adminBody');
+ try{
+  if(adminTab==='pending'||adminTab==='history'){
+   const all=await cloud.listChangeRequests();
+   const list=adminTab==='pending'?all.filter(r=>r.status==='pending'):all.filter(r=>r.status!=='pending');
+   body.innerHTML=list.length?'<div class="admin-list">'+list.map(r=>'<article class="admin-card" data-req-card="'+esc(r.id)+'"><div class="admin-card-head"><div><h3>'+esc(r.payload?.name||get(r.target_member_id)?.name||'Connection update')+'</h3><div class="admin-card-meta"><span class="admin-badge '+esc(r.action)+'">'+esc(r.action.replace('_',' '))+'</span><span class="admin-badge '+esc(r.status)+'">'+esc(r.status)+'</span><span>From '+esc(r.submitted_email)+'</span><span>·</span><span>'+esc(formatWhen(r.created_at))+'</span></div></div>'+(r.previewUrl?'<img class="req-avatar" src="'+esc(r.previewUrl)+'" alt="Submitted portrait">':'')+'</div>'+
+    '<div class="admin-diff">'+describeRequest(r).map(([k,v])=>'<div><small>'+esc(k)+'</small>'+esc(v)+'</div>').join('')+'</div>'+
+    (r.submitter_note?'<p class="modal-note"><strong>Submitter note:</strong> '+esc(r.submitter_note)+'</p>':'')+
+    (r.status==='pending'
+     ?'<div class="admin-actions"><input class="admin-note-input" placeholder="Optional reviewer note" maxlength="300" data-note-for="'+esc(r.id)+'"><button class="primary" data-approve="'+esc(r.id)+'">✓ Approve & apply</button><button class="subtle-btn danger" data-reject="'+esc(r.id)+'">✕ Reject</button></div>'
+     :(r.reviewer_note?'<p class="modal-note"><strong>Your note:</strong> '+esc(r.reviewer_note)+'</p>':'')+'<div class="admin-card-meta">Reviewed '+esc(formatWhen(r.reviewed_at))+'</div>')+'</article>').join('')+'</div>'
+    :'<div class="empty">'+(adminTab==='pending'?'All caught up — no pending entries waiting for approval.':'No reviewed requests yet.')+'</div>';
+   list.forEach(r=>{
+    const ap=body.querySelector('[data-approve="'+CSS.escape(r.id)+'"]');
+    const rj=body.querySelector('[data-reject="'+CSS.escape(r.id)+'"]');
+    const noteEl=body.querySelector('[data-note-for="'+CSS.escape(r.id)+'"]');
+    if(ap)ap.onclick=async()=>{
+     ap.disabled=true;if(rj)rj.disabled=true;
+     try{
+      const fresh=await cloud.reviewChangeRequest(r,'approved',noteEl?.value||'',members);
+      if(fresh?.members){members=fresh.members;stats()}
+      toast('Approved and added live to Hierarchy');renderAdminView();
+     }catch(err){ap.disabled=false;if(rj)rj.disabled=false;toast(err.message||'Could not approve request.')}
+    };
+    if(rj)rj.onclick=async()=>{
+     if(!confirm('Reject this request? Any temporary portrait upload will be removed.'))return;
+     rj.disabled=true;if(ap)ap.disabled=true;
+     try{
+      await cloud.reviewChangeRequest(r,'rejected',noteEl?.value||'',members);
+      toast('Request rejected');renderAdminView();
+     }catch(err){rj.disabled=false;if(ap)ap.disabled=false;toast(err.message||'Could not reject request.')}
+    };
+   });
+  }else if(adminTab==='links'){
+   const links=await cloud.listInviteLinks();
+   const createdBox=lastGeneratedInvite
+    ?'<div class="invite-link-box"><input id="newInviteUrl" readonly value="'+esc(lastGeneratedInvite.url)+'" aria-label="Shareable invite link"><button class="primary" id="copyInviteBtn" type="button">Copy link</button><button class="subtle-btn" id="copyWaBtn" type="button">Copy WhatsApp text</button></div><p class="modal-note" style="margin:-8px 0 16px">Copy this link now — for security, only its SHA-256 hash is stored in Supabase.</p>'
+    :'';
+   body.innerHTML='<form id="inviteForm" class="invite-builder"><div class="form-field"><label for="invLabel">Link label</label><input id="invLabel" required maxlength="80" placeholder="e.g. Family WhatsApp group"></div><div class="form-field"><label for="invMax">Max uses</label><input id="invMax" type="number" min="1" max="500" placeholder="Unlimited"></div><div class="form-field"><label for="invDays">Expires (days)</label><input id="invDays" type="number" min="1" max="365" value="30"></div><button class="primary" type="submit">Generate link</button></form>'+
+    createdBox+
+    (links.length?'<div class="admin-list">'+links.map(l=>'<article class="admin-card"><div class="admin-card-head"><div><h3>'+esc(l.label)+'</h3><div class="admin-card-meta"><span class="admin-badge '+(l.active?'approved':'rejected')+'">'+(l.active?'Active':'Paused')+'</span><span>Used '+l.uses_count+(l.max_uses?' / '+l.max_uses:'')+'</span>'+(l.expires_at?'<span>· Expires '+esc(formatWhen(l.expires_at))+'</span>':'<span>· No expiry</span>')+'</div></div><div class="admin-actions" style="margin-top:0"><button class="subtle-btn" data-toggle-inv="'+esc(l.id)+'" data-active="'+(!l.active)+'">'+(l.active?'Pause':'Resume')+'</button><button class="subtle-btn danger" data-del-inv="'+esc(l.id)+'">Revoke</button></div></div></article>').join('')+'</div>':'<div class="empty">No shareable invite links yet. Generate one above to invite people to view Hierarchy and submit entries for your approval.</div>');
+   if($('copyInviteBtn'))$('copyInviteBtn').onclick=async()=>{try{await navigator.clipboard.writeText(lastGeneratedInvite.url);toast('Invite link copied')}catch{$('newInviteUrl').select();toast('Select and copy the link')}};
+   if($('copyWaBtn'))$('copyWaBtn').onclick=async()=>{const msg='Join our private Hierarchy tree to view and submit your details for approval:\n'+lastGeneratedInvite.url;try{await navigator.clipboard.writeText(msg);toast('WhatsApp invite message copied')}catch{toast('Could not copy message')}};
+   body.querySelector('#inviteForm').onsubmit=async e=>{
+    e.preventDefault();
+    try{
+     const res=await cloud.createInviteLink({label:$('invLabel').value,maxUses:$('invMax').value||null,expiresDays:$('invDays').value||null});
+     lastGeneratedInvite={url:res.shareUrl,label:res.invite.label};
+     toast('Shareable invite link created');renderAdminView();
+    }catch(err){toast(err.message||'Could not create invite link.')}
+   };
+   body.querySelectorAll('[data-toggle-inv]').forEach(b=>b.onclick=async()=>{
+    try{await cloud.toggleInviteLink(b.dataset.toggleInv,b.dataset.active==='true');renderAdminView()}
+    catch(err){toast(err.message||'Could not update link.')}
+   });
+   body.querySelectorAll('[data-del-inv]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Revoke and delete this invite link?'))return;
+    try{await cloud.deleteInviteLink(b.dataset.delInv);lastGeneratedInvite=null;renderAdminView()}
+    catch(err){toast(err.message||'Could not revoke link.')}
+   });
+  }else if(adminTab==='access'){
+   const [reqs,wks]=await Promise.all([cloud.listAccessRequests(),cloud.listWorkspaceMembers()]);
+   const pend=reqs.filter(r=>r.status==='pending');
+   body.innerHTML='<h3 style="margin:0 0 12px">Pending access requests ('+pend.length+')</h3>'+
+    (pend.length?'<div class="admin-list" style="margin-bottom:24px">'+pend.map(r=>'<article class="admin-card"><div class="admin-card-head"><div><h3>'+esc(r.email)+'</h3><div class="admin-card-meta"><span class="admin-badge pending">Pending</span><span>'+esc(formatWhen(r.created_at))+'</span></div></div><div class="admin-actions" style="margin-top:0"><button class="primary" data-allow-user="'+esc(r.user_id)+'" data-email="'+esc(r.email)+'">Approve as contributor</button><button class="subtle-btn danger" data-deny-user="'+esc(r.user_id)+'">Decline</button></div></div>'+(r.note?'<p class="modal-note">Note: '+esc(r.note)+'</p>':'')+'</article>').join('')+'</div>':'<div class="empty" style="margin-bottom:24px">No pending access requests.</div>')+
+    '<h3 style="margin:0 0 12px">Workspace members ('+wks.length+')</h3><div class="admin-list">'+
+    wks.map(w=>'<article class="admin-card"><div class="admin-card-head"><div><h3>'+esc(w.email)+'</h3><div class="admin-card-meta"><span class="admin-badge '+(w.role==='owner'?'approved':'add_member')+'">'+esc(w.role)+'</span><span>Joined '+esc(formatWhen(w.created_at))+'</span></div></div>'+(w.role!=='owner'?'<button class="subtle-btn danger" data-rm-user="'+esc(w.user_id)+'">Remove access</button>':'')+'</div></article>').join('')+'</div>';
+   body.querySelectorAll('[data-allow-user]').forEach(b=>b.onclick=async()=>{
+    try{await cloud.approveAccessRequest(b.dataset.allowUser,b.dataset.email);toast('Contributor approved');renderAdminView()}
+    catch(err){toast(err.message||'Could not approve user.')}
+   });
+   body.querySelectorAll('[data-deny-user]').forEach(b=>b.onclick=async()=>{
+    try{await cloud.rejectAccessRequest(b.dataset.denyUser);toast('Request declined');renderAdminView()}
+    catch(err){toast(err.message||'Could not decline user.')}
+   });
+   body.querySelectorAll('[data-rm-user]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Remove this contributor’s access to Hierarchy?'))return;
+    try{await cloud.removeContributor(b.dataset.rmUser);toast('Access removed');renderAdminView()}
+    catch(err){toast(err.message||'Could not remove user.')}
+   });
+  }
+ }catch(err){body.innerHTML='<div class="empty">'+esc(err.message||'Could not load admin data.')+'</div>'}
+}
+function refresh(){endPath();stats();if(view==='tree'){layout();if(selected&&$('inspector').classList.contains('open'))renderInspector();initialFit();if(selected)focus(selected)}else renderView()}
 function showAppearance(id=selected){
   const current=get(id)||get(selected)||members[0];
   const editor=cloud?.canEdit?.();
+  const colorSection=current?'<div class="appearance-group"><h3>Personal connection color</h3><p class="modal-note">Override the palette for a member.'+(editor?' Saved live in Supabase.':' View-only account.')+'</p><div class="form-field"><label for="appearanceMember">Member</label><select id="appearanceMember">'+members.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===current.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div><div class="custom-color-row"><label for="memberColorInput">Connection color</label><input type="color" id="memberColorInput" aria-label="Member connection color"><span id="colorHex"></span><button class="subtle-btn" id="autoMemberColor">Automatic</button></div><div id="customRibbonPreview" class="custom-ribbon-preview"></div><p class="modal-note" id="colorStatus"></p></div>':'';
   openModal('Appearance',
     '<div class="appearance-group"><h3>Theme</h3><div class="theme-options">'+
     [['dark','Dark','◐'],['light','Light','☀'],['system','System','◉']].map(([value,label,icon])=>'<button type="button" class="theme-option '+(appearancePrefs.theme===value?'chosen':'')+'" data-theme-choice="'+value+'" aria-pressed="'+(appearancePrefs.theme===value)+'"><span class="theme-preview '+value+'"><i></i><b></b><i></i></span><span>'+icon+' '+label+'</span></button>').join('')+
-    '</div></div><div class="appearance-group"><h3>Connection palette</h3><p class="modal-note">Choose a ribbon palette, or assign a stable color to every family member automatically.</p><div class="palette-options">'+Object.entries(paletteLabels).map(([key,label])=>'<button class="palette-option '+(appearancePrefs.palette===key?'chosen':'')+'" data-palette-choice="'+key+'" aria-pressed="'+(appearancePrefs.palette===key)+'"><span class="palette-preview" style="background:linear-gradient(95deg,'+paletteColors[key].join(',')+')"></span><span>'+label+'</span></button>').join('')+'</div></div>'+
-    '<div class="appearance-group"><h3>Personal connection color</h3><p class="modal-note">Set a member’s own color to override the palette. Their incoming and outgoing ribbons blend naturally into it.'+(editor?' Saved live for everyone.':' Sign in as an editor to save permanently.')+'</p><div class="form-field"><label for="appearanceMember">Family member</label><select id="appearanceMember">'+members.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===current.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div><div class="custom-color-row"><label for="memberColorInput">Connection color</label><input type="color" id="memberColorInput" aria-label="Member connection color"><span id="colorHex"></span><button class="subtle-btn" id="autoMemberColor">Automatic</button></div><div id="customRibbonPreview" class="custom-ribbon-preview"></div><p class="modal-note" id="colorStatus"></p></div><div class="form-actions"><button class="subtle-btn" id="resetAppearance">Reset appearance</button><button class="primary" id="doneAppearance">Done</button></div>','appearance');
+    '</div></div><div class="appearance-group"><h3>Connection palette</h3><p class="modal-note">Choose a ribbon palette, or assign a stable color to every member automatically.</p><div class="palette-options">'+Object.entries(paletteLabels).map(([key,label])=>'<button class="palette-option '+(appearancePrefs.palette===key?'chosen':'')+'" data-palette-choice="'+key+'" aria-pressed="'+(appearancePrefs.palette===key)+'"><span class="palette-preview" style="background:linear-gradient(95deg,'+paletteColors[key].join(',')+')"></span><span>'+label+'</span></button>').join('')+'</div></div>'+
+    colorSection+'<div class="form-actions"><button class="subtle-btn" id="resetAppearance">Reset appearance</button><button class="primary" id="doneAppearance">Done</button></div>','appearance');
   let colorTimer;
-  function updateSwatches(){const p=get($('appearanceMember').value),c=displayedMemberColor(p);$('memberColorInput').value=c;$('colorHex').textContent=c.toUpperCase();$('customRibbonPreview').style.background='linear-gradient(95deg,'+paletteColors[appearancePrefs.palette][0]+','+c+','+paletteColors[appearancePrefs.palette].at(-1)+')';$('colorStatus').textContent=validColor(p.connectionColor)?'Using a custom color for '+p.name+'.':'No personal override — using the selected palette.'}
+  function updateSwatches(){if(!current||!$('appearanceMember'))return;const p=get($('appearanceMember').value),c=displayedMemberColor(p);$('memberColorInput').value=c;$('colorHex').textContent=c.toUpperCase();$('customRibbonPreview').style.background='linear-gradient(95deg,'+paletteColors[appearancePrefs.palette][0]+','+c+','+paletteColors[appearancePrefs.palette].at(-1)+')';$('colorStatus').textContent=validColor(p.connectionColor)?'Using a custom color for '+p.name+'.':'No personal override — using the selected palette.'}
   function markChoices(){document.querySelectorAll('[data-theme-choice]').forEach(b=>{const active=b.dataset.themeChoice===appearancePrefs.theme;b.classList.toggle('chosen',active);b.setAttribute('aria-pressed',active)});document.querySelectorAll('[data-palette-choice]').forEach(b=>{const active=b.dataset.paletteChoice===appearancePrefs.palette;b.classList.toggle('chosen',active);b.setAttribute('aria-pressed',active)});updateSwatches()}
   $('modalBody').querySelectorAll('[data-theme-choice]').forEach(b=>b.onclick=()=>{appearancePrefs.theme=b.dataset.themeChoice;updateAppearance();markChoices()});
   $('modalBody').querySelectorAll('[data-palette-choice]').forEach(b=>b.onclick=()=>{appearancePrefs.palette=b.dataset.paletteChoice;updateAppearance();markChoices()});
-  $('appearanceMember').onchange=updateSwatches;
-  $('memberColorInput').oninput=()=>{const p=get($('appearanceMember').value),col=$('memberColorInput').value;p.connectionColor=col;save();updateAppearance();updateSwatches();if(cloud?.canEdit?.()){clearTimeout(colorTimer);colorTimer=setTimeout(()=>cloud.updateColor(p.id,col).catch(err=>toast(err.message||'Could not save color.')),260)}};
-  $('autoMemberColor').onclick=async()=>{const p=get($('appearanceMember').value);delete p.connectionColor;save();updateAppearance();updateSwatches();if(cloud?.canEdit?.()){try{await cloud.updateColor(p.id,null)}catch(err){toast(err.message||'Could not clear color.')}}else toast('Preview only — sign in to save for everyone.')};
-  $('resetAppearance').onclick=async()=>{if(confirm('Reset theme, palette and custom member colors?')){appearancePrefs={...defaultAppearance};members.forEach(p=>delete p.connectionColor);save();updateAppearance();markChoices();if(cloud?.canEdit?.()){try{await Promise.all(members.map(p=>cloud.updateColor(p.id,null)))}catch(err){toast(err.message||'Could not reset saved colors.')}}toast('Appearance restored')}};
+  if($('appearanceMember')){
+   $('appearanceMember').onchange=updateSwatches;
+   $('memberColorInput').oninput=()=>{const p=get($('appearanceMember').value),col=$('memberColorInput').value;p.connectionColor=col;updateAppearance();updateSwatches();if(cloud?.canEdit?.()){clearTimeout(colorTimer);colorTimer=setTimeout(()=>cloud.updateColor(p.id,col).catch(err=>toast(err.message||'Could not save color.')),260)}};
+   $('autoMemberColor').onclick=async()=>{const p=get($('appearanceMember').value);delete p.connectionColor;updateAppearance();updateSwatches();if(cloud?.canEdit?.()){try{await cloud.updateColor(p.id,null)}catch(err){toast(err.message||'Could not clear color.')}}else toast('Preview only — editor role required to save.')};
+  }
+  $('resetAppearance').onclick=async()=>{if(confirm('Reset theme, palette and custom member colors?')){appearancePrefs={...defaultAppearance};members.forEach(p=>delete p.connectionColor);updateAppearance();markChoices();if(cloud?.canEdit?.()){try{await Promise.all(members.map(p=>cloud.updateColor(p.id,null)))}catch(err){toast(err.message||'Could not reset saved colors.')}}toast('Appearance restored')}};
   $('doneAppearance').onclick=closeModal;updateSwatches();
 }
 function settings(){
  const st=cloud?.getState?.()||{};
+ const roleText=st.role?st.role[0].toUpperCase()+st.role.slice(1):'Pending';
  openModal('Settings',
-  '<p class="modal-note">Connected live to Supabase ('+esc(st.projectRef||'unconfigured')+'). Everyone with the link can view; signed-in editors can add, edit, delete, and upload portraits to Supabase Storage.</p>'+
-  '<div class="settings-row"><div><h3>Family account</h3><p>'+(st.isEditor?'Signed in as '+esc(st.user?.email||'')+' (Editor)':st.user?'Signed in as '+esc(st.user?.email||'')+' (View only)':'Sign in to edit members and upload portraits.')+'</p></div><button class="subtle-btn" id="settingsAuth">'+(st.user?'Account':'Sign in')+'</button></div>'+
+  '<p class="modal-note">Private Hierarchy workspace'+(st.projectRef?' ('+esc(st.projectRef)+')':'')+'. Zero dummy data — only authorized signed-in members can view records or download private portraits via signed URLs.</p>'+
+  '<div class="settings-row"><div><h3>Account & access</h3><p>'+esc(st.user?.email||'Not signed in')+' · '+esc(roleText)+'</p></div><button class="subtle-btn" id="settingsAuth">Manage</button></div>'+
   '<div class="settings-row"><div><h3>Appearance</h3><p>Choose a theme and personalize ribbon colors.</p></div><button class="subtle-btn" data-appearance>Customize</button></div>'+
-  '<div class="settings-row"><div><h3>Export family data</h3><p>Download a backup of members and relationships.</p></div><button class="subtle-btn" id="export">Export</button></div>'+
-  '<div class="settings-row"><div><h3>Import family data</h3><p>Restore a JSON backup, replacing the live tree.</p></div><button class="subtle-btn" id="import">Import</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>'+
-  '<div class="settings-row"><div><h3>Reset demo</h3><p>Restore the 12 sample family members and live portraits.</p></div><button class="subtle-btn danger" id="reset">Reset</button></div>','settings');
+  '<div class="settings-row"><div><h3>Export backup</h3><p>Download a JSON backup of your records.</p></div><button class="subtle-btn" id="export">Export</button></div>'+
+  '<div class="settings-row"><div><h3>Import backup</h3><p>Restore a JSON backup into your private Supabase workspace.</p></div><button class="subtle-btn" id="import">Import</button><input id="importFile" type="file" accept="application/json,.json" hidden></div>'+
+  '<div class="settings-row"><div><h3>Sign out</h3><p>Clear your session from this browser.</p></div><button class="subtle-btn danger" id="settingsSignOut">Sign out</button></div>','settings');
  $('settingsAuth').onclick=()=>openAuthModal();
- $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(members,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='tiwari-family-tree.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported')};
- $('reset').onclick=async()=>{
-  if(!requireEditor('reset the live family tree'))return;
-  if(!confirm('Reset the live Supabase tree and restore the sample family?'))return;
-  try{
-   const fresh=await cloud.replaceAllMembers(structuredClone(seed));
-   members=fresh.members;selected='nitesh';save();closeModal();refresh();toast('Demo restored');
-  }catch(err){toast(err.message||'Could not reset tree.')}
- };
- $('import').onclick=()=>{if(!requireEditor('import a backup to Supabase'))return;$('importFile').click()};
+ $('settingsSignOut').onclick=async()=>{try{await cloud.signOut();updateCloudUI(cloud.getState());closeModal();setLocked(true);renderAuthGate('You have signed out safely.');toast('Signed out')}catch(err){toast(err.message||'Could not sign out.')}};
+ $('export').onclick=()=>{if(!members.length)return toast('No records to export yet.');const url=URL.createObjectURL(new Blob([JSON.stringify(members,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='hierarchy-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported')};
+ $('import').onclick=()=>{if(!requireEditor('import records to Supabase'))return;$('importFile').click()};
  $('importFile').onchange=async()=>{
-  if(!requireEditor('import a backup to Supabase'))return;
+  if(!requireEditor('import records to Supabase'))return;
   try{
    let data=JSON.parse(await $('importFile').files[0].text());
    if(!Array.isArray(data)||!data.length||data.length>1000)throw Error();
    const ids=new Set(data.map(p=>p.id));
    if(ids.size!==data.length||data.some(p=>typeof p.id!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(p.id)||typeof p.name!=='string'||!p.name.trim()||!Number.isInteger(p.gen)||p.gen<0||p.gen>19||!Array.isArray(p.parents)||p.parents.some(id=>!ids.has(id)||id===p.id)||p.spouse&&!ids.has(p.spouse)))throw Error();
-   if(!confirm('Replace the live family tree in Supabase with the imported backup?'))return;
-   const cleaned=data.map(p=>({...p,photoUrl:safePhotoUrl(p.photoUrl)?p.photoUrl:'',crop:Array.isArray(p.crop)&&p.crop.length===3&&p.crop.every(Number.isFinite)&&p.crop[2]>0?p.crop:undefined,photo:undefined}));
+   if(!confirm('Replace all records in Supabase with the imported backup?'))return;
+   const cleaned=data.map(p=>({...p,photoUrl:'',photoPath:typeof p.photoPath==='string'&&/^members\/[A-Za-z0-9._-]+$/.test(p.photoPath)?p.photoPath:''}));
    const fresh=await cloud.replaceAllMembers(cleaned);
-   members=fresh.members;selected=members[0].id;save();closeModal();refresh();toast('Backup restored live');
-  }catch(err){toast(err?.message||'Invalid family tree backup.')}
+   members=fresh.members;selected=members[0]?.id||null;closeModal();refresh();toast('Backup imported live');
+  }catch(err){toast(err?.message||'Invalid Hierarchy backup.')}
  };
 }
 let pickerCloseTimer;
-function openPicker(){endPath();clearTimeout(pickerCloseTimer);$('picker').classList.remove('closing');if(view!=='tree')setView('tree');pickerIndex=Math.max(0,members.findIndex(p=>p.id===selected));$('arcCards').replaceChildren();$('picker').hidden=false;document.body.classList.add('picker-open');renderArc();$('pickerClose').focus()}
+function openPicker(){if(!members.length){toast('Add members first to browse the carousel.');return}endPath();clearTimeout(pickerCloseTimer);$('picker').classList.remove('closing');if(view!=='tree')setView('tree');pickerIndex=Math.max(0,members.findIndex(p=>p.id===selected));$('arcCards').replaceChildren();$('picker').hidden=false;document.body.classList.add('picker-open');renderArc();$('pickerClose').focus()}
 function closePicker(){document.body.classList.remove('picker-open');wakeFlow();if(reduceMotion.matches){$('picker').hidden=true}else{$('picker').classList.add('closing');clearTimeout(pickerCloseTimer);pickerCloseTimer=setTimeout(()=>{$('picker').hidden=true;$('picker').classList.remove('closing')},280)}(mobile()&&!document.body.classList.contains('immersive')?$('mobilePicker'):$('pickerOpen')).focus()}
 function turn(delta){pickerIndex=(pickerIndex+delta+members.length)%members.length;renderArc()}
 function renderArc(drag=0){
@@ -658,25 +926,44 @@ viewport.addEventListener('pointerdown',e=>{if(e.button!==0&&e.pointerType==='mo
 viewport.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const [a,b]=[...pointers.values()],dist=Math.hypot(a.x-b.x,a.y-b.y),r=viewport.getBoundingClientRect(),mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top;if(lastPinch&&lastPinch.dist>2){tx+=mx-lastPinch.x;ty+=my-lastPinch.y;zoom(dist/lastPinch.dist,mx,my)}lastPinch={dist,x:mx,y:my};dragMoved=true;wasPinch=true}else if(pointers.size===1&&lastPoint){let dx=e.clientX-lastPoint.x,dy=e.clientY-lastPoint.y;if(dragMoved||Math.hypot(dx,dy)>4){dragMoved=true;viewport.classList.add('dragging');try{viewport.setPointerCapture(e.pointerId)}catch{}const now=performance.now(),dt=Math.max(8,now-lastDragTime);velocity.x=velocity.x*.32+Math.max(-2.2,Math.min(2.2,dx/dt))*.68;velocity.y=velocity.y*.32+Math.max(-2.2,Math.min(2.2,dy/dt))*.68;lastDragTime=now;tx+=dx;ty+=dy;boundCamera();lastPoint={x:e.clientX,y:e.clientY};updateTransform()}}});
 function endDrag(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);lastPinch=null;lastPoint=pointers.size?[...pointers.values()][0]:null;if(!pointers.size){viewport.classList.remove('dragging');if(e.type==='pointerup'&&e.pointerType==='touch'&&dragMoved&&!wasPinch&&performance.now()-lastDragTime<110)inertia(velocity.x,velocity.y);setTimeout(()=>dragMoved=false,110)}}
 window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);viewport.addEventListener('wheel',e=>{e.preventDefault();let r=viewport.getBoundingClientRect();if(e.shiftKey){cancelCamera();tx-=e.deltaY;boundCamera();updateTransform()}else zoom(Math.exp(-e.deltaY*.0018),e.clientX-r.left,e.clientY-r.top)},{passive:false});
-$('fit').onclick=fit;$('focus').onclick=()=>focus(selected);$('zoomIn').onclick=()=>zoom(1.2);$('zoomOut').onclick=()=>zoom(1/1.2);$('addMember').onclick=()=>quickConnect(selected);$('mobileAdd').onclick=()=>quickConnect(selected);$('authOpen').onclick=()=>openAuthModal();$('settingsOpen').onclick=settings;$('appearanceOpen').onclick=()=>showAppearance(selected);$('searchOpen').onclick=search;$('mainProfile').onclick=()=>{let id=get('nitesh')?.id||members[0].id;select(id,false);showProfile(id)};$('closeModal').onclick=closeModal;$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal()});
-document.addEventListener('click',e=>{let btn=e.target.closest('button');if(!btn)return;if(btn.dataset.view)setView(btn.dataset.view);else if(btn.dataset.node&&!dragMoved)select(btn.dataset.node,true,false);else if(btn.dataset.arc&&!arcMoved){closePicker();select(btn.dataset.arc,false,true)}else if(btn.dataset.jump){if(!$('modal').hidden)closeModal();select(btn.dataset.jump,false,true)}else if(btn.hasAttribute('data-appearance'))showAppearance(btn.dataset.appearance||selected);else if(btn.dataset.connect)quickConnect(btn.dataset.connect);else if(btn.dataset.edit)editMember(btn.dataset.edit);else if(btn.dataset.tab){profileTab=btn.dataset.tab;renderInspector()}else if(btn.dataset.gallery){let p=get(btn.dataset.gallery);openModal(p.name,'<div class="gallery-item">'+avatar(p)+'</div><button class="edit-btn" data-jump="'+esc(p.id)+'">View in tree</button>','gallery')}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('modal').hidden)closeModal();else if(!$('picker').hidden)closePicker()}if(!$('picker').hidden){if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}if(e.key==='Enter'&&e.target===$('pickerClose')){e.preventDefault();select(members[pickerIndex].id);closePicker()}}});
-let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(view==='tree')route.length?showStep(true):initialFit();if(!$('picker').hidden)renderArc()},100)});
-stats();layout();renderInspector();updateAppearance();updateCloudUI();requestAnimationFrame(initialFit);
+$('fit').onclick=fit;$('focus').onclick=()=>selected&&focus(selected);$('zoomIn').onclick=()=>zoom(1.2);$('zoomOut').onclick=()=>zoom(1/1.2);$('addMember').onclick=()=>members.length&&selected?quickConnect(selected):editMember();$('mobileAdd').onclick=()=>members.length&&selected?quickConnect(selected):editMember();if($('emptyAddBtn'))$('emptyAddBtn').onclick=()=>editMember();$('authOpen').onclick=()=>openAuthModal();$('settingsOpen').onclick=settings;$('appearanceOpen').onclick=()=>showAppearance(selected);$('searchOpen').onclick=search;$('mainProfile').onclick=()=>{let p=get(selected)||members[0];if(!p)return editMember();select(p.id,true,false)};$('closeModal').onclick=closeModal;$('modal').addEventListener('click',e=>{if(e.target===$('modal'))closeModal()});
+viewport.addEventListener('click',e=>{if(!dragMoved&&!route.length&&!e.target.closest('.node,.empty-tree-card')&&(selected||$('inspector').classList.contains('open')))closeInspector()});
+document.addEventListener('click',e=>{let btn=e.target.closest('button');if(!btn)return;if(btn.dataset.view)setView(btn.dataset.view);else if(btn.dataset.openProfile&&!dragMoved)select(btn.dataset.openProfile,true,false);else if(btn.dataset.node&&!dragMoved){const id=btn.dataset.node,already=selected===id&&btn.closest('.node')?.classList.contains('selected');if(mobile()&&!already)select(id,false,true);else select(id,true,false)}else if(btn.dataset.arc&&!arcMoved){closePicker();select(btn.dataset.arc,true,true)}else if(btn.dataset.jump){if(!$('modal').hidden)closeModal();select(btn.dataset.jump,true,true)}else if(btn.hasAttribute('data-appearance'))showAppearance(btn.dataset.appearance||selected);else if(btn.dataset.connect)quickConnect(btn.dataset.connect);else if(btn.dataset.edit)editMember(btn.dataset.edit);else if(btn.dataset.tab){profileTab=btn.dataset.tab;renderInspector()}else if(btn.dataset.gallery){let p=get(btn.dataset.gallery);openModal(p.name,'<div class="gallery-item">'+avatar(p)+'</div><button class="edit-btn" data-jump="'+esc(p.id)+'">View in tree</button>','gallery')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('modal').hidden)closeModal();else if(!$('picker').hidden)closePicker();else if(selected||$('inspector').classList.contains('open'))closeInspector()}if(!$('picker').hidden&&members.length){if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}if(e.key==='Enter'&&e.target===$('pickerClose')){e.preventDefault();select(members[pickerIndex].id,true,true);closePicker()}}});
+let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(!$('app').hidden&&view==='tree')route.length?showStep(true):initialFit();if(!$('picker').hidden&&members.length)renderArc()},100)});
+updateAppearance();updateCloudUI();setLocked(true);renderAuthGate();
 if(cloud?.init){
  cloud.init({
   status:st=>updateCloudUI(st),
-  auth:st=>updateCloudUI(st),
+  auth:st=>{
+   updateCloudUI(st);
+   if(!st.canView){setLocked(true);renderAuthGate()}
+  },
+  counts:()=>updateCloudUI(cloud.getState()),
+  inviteError:msg=>toast(msg||'Invite link is invalid or expired.'),
+  adminChanged:()=>{
+   updateCloudUI(cloud.getState());
+   if(view==='admin'&&!$('app').hidden)renderAdminView();
+  },
+  ready:data=>{
+   setLocked(false);
+   applyRemoteData(data);
+   requestAnimationFrame(initialFit);
+  },
   remote:data=>{
    if(!$('modal').hidden||route.length){pendingRemote=data;return}
    applyRemoteData(data);
-   toast('Family tree updated live');
+   toast('Hierarchy updated live');
   },
  }).then(res=>{
   if(res?.state)updateCloudUI(res.state);
-  if(res?.loaded&&Array.isArray(res.members)&&res.members.length){
+  if(res?.loaded&&res?.state?.canView){
+   setLocked(false);
    applyRemoteData(res);
    requestAnimationFrame(initialFit);
+  }else{
+   setLocked(true);
+   renderAuthGate();
   }
  });
 }

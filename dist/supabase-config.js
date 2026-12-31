@@ -1,8 +1,8 @@
 'use strict';
-// Public client configuration (safe for browsers — access is enforced by Postgres RLS).
-window.TIWARI_SUPABASE_CONFIG = Object.freeze({
-  url: 'https://xdawimqyoyuodadqhrxr.supabase.co',
-  publishableKey: 'sb_publishable_-7vjwUUQ_Is-Kcl6xu5P4Q_Hbjlga4H',
+// Public client configuration (safe for browsers — ALL access is enforced by strict Postgres RLS).
+window.HIERARCHY_SUPABASE_CONFIG = Object.freeze({
+  url: 'https://nhxdfvanfpiafdtyutrs.supabase.co',
+  publishableKey: 'sb_publishable_jjnFR_8UMCK152cwkqhSLw_eanC8-jK',
   bucket: 'portraits',
-  projectRef: 'xdawimqyoyuodadqhrxr',
+  projectRef: 'nhxdfvanfpiafdtyutrs',
 });

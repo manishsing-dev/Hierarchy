@@ -1,51 +1,30 @@
-# Tiwari Family Tree
+# Hierarchy
 
-An interactive, responsive family-tree website built with HTML, CSS, vanilla JavaScript, and **Supabase** (Postgres, Storage, Auth, and Realtime). The textured color ribbons use Canvas 2D and continuously flowing gradients. Includes dark/light/system themes, automatic member colors, per-member color customization, mobile panning and pinch zoom, a circular member picker, search, animated path tracing with speed controls, editable family profiles, timeline, and gallery.
+A private, single-owner hierarchy tree built with HTML, CSS, vanilla JavaScript, and **Supabase** (Postgres, Private Storage, Auth, and Realtime). Starts completely empty with **zero dummy data** for real records only.
 
-## Live URL
+## How access & approvals work
 
-- **GitHub Pages:** https://manishsing-dev.github.io/tiwari-family-tree/
+- **Single Owner (`msms5476m@gmail.com`):** Full control over live tree data, direct uploads, and the **Admin & Approvals** dashboard. Auto-assigned `owner` on first confirmed sign-in/signup via `private.bootstrap_owner()`.
+- **Shareable Invite Links (`?invite=<token>`):** Generated inside **Admin → Share Links** (stored strictly as SHA-256 hashes in `public.invite_links`, with optional max uses, expiry, pause, and revoke). Anyone signing up through a valid link joins as a **`contributor`**.
+- **Access Requests (no invite link):** Signed-in users without an invite link wait on a private lock screen and can send an access request, which the owner approves/declines inside **Admin → People & Access**.
+- **Approval Queue (`public.change_requests`):** Contributors can view the approved tree and submit **new person**, **connection**, **edit**, or **removal** requests (with optional photos held in a quarantined `requests/<user_id>/` prefix in private Storage). **Nothing touches the live tree until the owner clicks Approve.**
+- **Private Storage (`portraits` bucket, `public = false`):** `700 KB` max, PNG/JPEG/WebP/GIF only, delivered strictly via 1-hour **signed URLs**.
+- **Zero anonymous access:** `anon` has no privileges on any table, RPC, Realtime stream, or Storage object.
 
-## Supabase backend
+## UI & navigation
 
-- **Database tables (`public` schema, RLS enabled):**
-  - `family_members` — profiles, generation, `spouse_id`, `sort_order`, `connection_color`, `photo_url`, `photo_path`
-  - `family_relationships` — parent-child edges with foreign key cascade
-  - `tree_settings` — shared workspace settings
-  - `family_editors` — email/password editor allowlist (`owner` / `editor`)
-- **Storage bucket:** `portraits` (public URL reads for avatars, `700 KB` max, PNG/JPEG/WebP/GIF only, editor-only uploads/updates/deletes)
-- **Realtime:** enabled on `family_members`, `family_relationships`, and `tree_settings`
-- **Access model:** Public read-only viewing for anyone with the link. Editing, linking, deleting, and portrait uploads require signing in with an authorized editor account (`public.family_editors`). The confirmed owner email (`niteshtiwari198810@gmail.com`) is automatically granted `owner` access on first confirmed sign-in/signup.
-- **Schema & seed files:** `supabase/migrations/20261231000001_initial_family_tree_schema.sql` and `supabase/seed.sql`
-
-### Grant additional family editors
-
-Have the family member create an account via **Sign in → Create account**, then run in Supabase SQL Editor:
-
-```sql
-insert into public.family_editors (user_id, email, role)
-select id, email, 'editor'
-from auth.users
-where lower(email) = lower('relative@example.com');
-```
-
-## Run locally
-
-```sh
-python3 -m http.server 8000 --directory dist
-```
-
-Open http://localhost:8000. No package installation or build step is required.
+- **Full-canvas tree:** left sidebar removed for maximum breathing room.
+- **Photo-first expandable cards:** white-framed rounded squircle cards (~85–90% portrait image, ~10–15% name and birth year overlay) that smoothly expand downward on click to show role, full dates, location, bio snippet, and a `View full profile ↗` button.
+- **On-demand person details:** hidden until a person is clicked — slides in as a **right-side drawer** on desktop (`×`, `Escape`, or empty-canvas click closes it), and opens as a **bottom-sheet modal** on mobile.
+- **Admin / Requests tab:** shows live pending counts via Supabase Realtime.
 
 ## Project structure
 
-- `dist/index.html` — application markup
-- `dist/style.css` — responsive design, themes, auth modal, and transitions
-- `dist/supabase-config.js` — public Supabase URL and publishable key (RLS-protected)
-- `dist/supabase-sync.js` — live Supabase Data, Auth, Storage, and Realtime client
-- `dist/journey.js` — relationship pathfinding, kinship labels, animated camera trace, speed controls
-- `dist/app.js` — family data, graph rendering, navigation, quick connect, and UI state
-- `dist/assets/portraits.png` — legacy sprite fallback asset (live portraits are served from Supabase Storage)
-- `supabase/migrations/` — Postgres schema, RLS policies, Storage policies, RPC, and Realtime setup
-- `supabase/seed.sql` — seed rows for the 12 demo members and relationships
+- `dist/index.html` — app shell, private auth gate, full-canvas tree, Admin tab, bottom-sheet modal
+- `dist/style.css` — responsive full-canvas layout, slide-over drawer, mobile bottom sheet, Admin/Invite UI, dark/light themes
+- `dist/supabase-config.js` — public Supabase URL & publishable key (RLS-protected)
+- `dist/supabase-sync.js` — `HierarchyCloud` private Auth, hashed invite links, approval queue, signed Storage URLs, Realtime
+- `dist/journey.js` — connection pathfinding, kinship labels, animated camera trace, speed controls
+- `dist/app.js` — graph rendering, drawer/bottom-sheet interactions, contributor request flow, Admin dashboard
+- `supabase/migrations/20261231000001_hierarchy_private_schema.sql` — complete private single-owner schema, RLS, invite RPC, Storage policies, Realtime
 - `.github/workflows/pages.yml` — automatic GitHub Pages deployment from `dist/`
