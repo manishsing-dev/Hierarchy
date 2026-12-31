@@ -3,9 +3,10 @@
 Read this file before starting a project session. Update decisions, evidence and next steps after each task. Keep personal family data, credentials, private account details and signing material out of the repository. The success measure is useful, trusted repeat use, not feature count.
 
 ## Product and audience
-Hierarchy is a private family workspace: a visual generational tree, relationships, portraits, dates and family stories. Primary audience: family members who want to find, understand and maintain relationships, including less technical relatives. This audience description and retention goals are hypotheses until we talk to actual users. The strongest differentiator today is relationship-aware placement with a tree-first native experience; the native and web clients share the existing authenticated backend.
+Hierarchy is a private family workspace: a visual generational tree, relationships, portraits, dates and family stories. Primary audience: family members who want to find, understand and maintain relationships, including less technical relatives. Product direction is confirmed: one private family first, with room to expand later. The specific usability and retention hypotheses still need validation with consenting family members. The strongest differentiator today is relationship-aware placement with a tree-first native experience; the native and web clients share the existing authenticated backend.
 
 ## Decisions and why
+- Start with one family's private workspace. Prioritize simple navigation, accurate relationships, understandable recovery and a reason to revisit. Keep domain logic and client boundaries reusable, but defer multi-family tenancy, account expansion and database changes until there is a demonstrated need and a separately reviewed plan.
 - Preserve the approved native v0.2 visual baseline in subsequent releases; improve discovery and reliability before adding more screen chrome.
 - Keep pure native Kotlin on Android; no WebView. Existing web app stays a separate client.
 - Use a development → QA → production path. Local, disposable tests first. Ask before major features, design changes, new costs, deletion, live app, security or real user data changes.
@@ -32,7 +33,7 @@ Hierarchy is a private family workspace: a visual generational tree, relationshi
 Alternatives rejected for now: a social feed (privacy and noise), a leaderboard (incentivizes quantity over accuracy), automatic inferred family links (dangerous assumptions). The dates idea is recommended because it builds on existing capability, but first fix baseline usability. Ask before implementing significant new features.
 
 ## Open questions
-- Is the first target a single family's private use, or a reusable product for many families? What task should a less technical relative complete without help?
+- What task should a less technical relative complete without help? First test finding a person and understanding their place in the tree using a fictional workspace.
 - Does v0.3 work smoothly on the physical phone in the offline sample and the owner's authorized workspace?
 - Is a full encrypted recovery/restore feature a priority? Define scope and approval before changing data handling.
 
@@ -47,3 +48,8 @@ Alternatives rejected for now: a social feed (privacy and noise), a leaderboard 
 - Added a direct Search members action in existing Tree Tools, including expanded mode. The carousel stays the same, with a clearer Browse members control. Search shows match count, empty hints and generation to distinguish duplicate names; it accepts multi-word, case-insensitive names, relationship or generation queries. Uses an ordinary native ListView and existing profile route; no network request or new persistent chrome.
 - Verified all Kotlin production files compile against verified Android 36 SDK with Kotlin 2.1.20 / JDK 21 targeting JVM 17; 49/49 JVM tests passed including 4 discovery tests (blank, case, duplicate, Unicode, no result and 1,000-member input). This is source/compile QA, not a signed new release. Existing v0.3 APK remains the device test target. No runtime or accessibility test on an actual phone was possible here.
 - Next: physical sample search, profile/back, TalkBack, large text and reduced motion. Consider virtual person nodes for Canvas separately; not claim complete accessibility. Await real-account acceptance before release promotion. Until then prioritize the next project (Perfect Camera), without losing these gates.
+
+### 31 December — family-first product decision
+- Confirmed single-family-first, with room to expand later. Preserve the existing private-workspace architecture and both clients; do not add tenancy complexity speculatively.
+- Near-term acceptance: a less technical relative can find a person, open their profile, navigate back and understand a relationship without coaching. Test with fictional data and optional, consented feedback. Improve existing dates discovery only after baseline usability is demonstrated. Broader family-story and multi-family features remain proposals.
+- Documentation-only update; no app behavior, database, permissions, live deployment or personal records changed. Signed v0.3 and handset QA remain unchanged.
