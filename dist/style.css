@@ -176,3 +176,13 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 #expandTree{font-size:19px;line-height:1}
 .tree-actions{align-items:stretch}
 @media(max-width:520px){.tree-actions .small-btn span{display:none}.tree-actions .small-btn{min-width:35px;font-size:16px}.tree-actions #trace{font-size:13px}.tree-top p{max-width:85px}.tree-actions{gap:4px}.immersive .tree-top{padding-top:12px}}
+.kinTitle{font-size:15px;font-weight:600;line-height:1.4;color:var(--text);overflow-wrap:anywhere}
+#pathPreview .kinTitle{background:#9875fd1c;border-radius:13px;padding:14px;margin:4px 0 10px}
+#trip{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;width:min(96%,440px);padding:8px 10px}
+#trip[hidden]{display:none}
+#trip .kinTitle{grid-column:1/-1;text-align:center;padding:3px 5px 6px;border-bottom:1px solid var(--line);max-height:5.8em;overflow:auto}
+#trip #playTrace{color:var(--choice-active);font-size:24px}
+.tree-area:has(#trip:not([hidden])) .canvas-tools{bottom:128px}
+.node.energized{outline:3px solid #afeeff;outline-offset:3px;box-shadow:0 0 32px #6bdcff88!important}
+[data-theme=light] .node.energized{outline-color:#784de2}
+@media(max-width:520px){#trip{padding:6px;gap:1px}#trip .kinTitle{font-size:14px}#trip button{min-width:32px}#trip .avatar{width:32px;height:32px}}
