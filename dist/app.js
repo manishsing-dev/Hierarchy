@@ -14,6 +14,7 @@ setThemeAttribute();
 function saveAppearance(){try{localStorage.setItem(PREFS,JSON.stringify(appearancePrefs))}catch{toast('Appearance will reset when the page closes.')}}
 let selected=null,view='tree',profileTab='Details',pickerIndex=0,positions={},stageW=920,stageH=760,scale=1,tx=0,ty=0,raf=0,toastTimer,modalType='',lastFocus=null,pendingRemote=null;
 const get=id=>members.find(p=>p.id===id),gens=()=>[...new Set(members.map(m=>m.gen))].sort((a,b)=>a-b),names=['Grandparents','Parents','You & siblings','Children','Grandchildren'];
+function generationLabel(g){const root=members.find(q=>q.role==='You');if(!root)return 'Generation '+(g+1);const d=g-root.gen;return names[d+2]||(d<0?Math.abs(d)+' generations above you':d+' generations below you')}
 const mobile=()=>matchMedia('(max-width:850px)').matches;
 function avatar(p,extra=''){let style='',initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
 function extractYear(v){const m=String(v||'').match(/\b(\d{4})\b/);return m?m[1]:String(v||'').trim()}
@@ -42,7 +43,7 @@ function layout(){
   let html='',y=24;
   gs.forEach(g=>{const row=members.filter(p=>p.gen===g),space=stageW-104,gap=Math.min(row.length<=2?252:row.length===3?214:188,space/row.length),total=gap*row.length,start=104+(space-total)/2+gap/2;
     const w=row.length<=2?188:row.length===3?176:160,h=row.length<=2?198:row.length===3?188:172;
-    html+='<div class="gen-label" data-gen="'+g+'" style="top:'+(y+(h-40)/2)+'px"><strong>Gen '+(g+1)+'</strong>'+esc(names[g+2-(members.find(q=>q.role==='You')?.gen??2)]||'Generation '+(g+1))+'</div>';
+    html+='<div class="gen-label" data-gen="'+g+'" style="top:'+(y+(h-40)/2)+'px"><strong>Gen '+(g+1)+'</strong>'+esc(generationLabel(g))+'</div>';
     let centers=row.map((p,i)=>start+i*gap);
     if(row.length<=2){
       const anchor=row.map(p=>{const ps=(p.parents||[]).map(id=>positions[id]).filter(Boolean);return ps.length?ps.reduce((sum,q)=>sum+q.cx,0)/ps.length:null});
@@ -297,7 +298,7 @@ function choicesFor(p){
   const [type,terms]=connections[label];
   if(type==='partner')return !get(p.spouse);
   if(type==='child')return p.gen<19;
-  return known.length<2 && (p.gen>0||members.every(q=>q.gen<19)) &&
+  return known.length<2 &&
    !known.some(q=>kinTerm(q,'m','f','')===terms);
  });
 }
@@ -306,8 +307,7 @@ function linkRelative(p,label,name,includePartner){
  const [type,terms]=connections[label],id=crypto.randomUUID();
  const next={id,name:name.trim(),role:p.role==='You'?label:label+' of '+p.name,terms,gen:p.gen,parents:[],birth:'',death:''};
  if(type==='parent'){
-  if(!p.gen)members.forEach(q=>q.gen++);
-  next.gen=p.gen-1;
+  next.gen=Math.max(0,p.gen-1);
   p.parents=[...(p.parents||[]),id];
  }else if(type==='child'){
   next.gen++;
@@ -327,17 +327,17 @@ function canLinkExisting(p,label,q,includePartner=false){
  if(!p||!q||p.id===q.id||!choicesFor(p).includes(label))return false;
  const [type,terms]=connections[label];
  if(kinTerm(q,'m','f',terms)!==terms)return false;
- if(type==='partner')return q.gen===p.gen&&!get(q.spouse)&&
+ if(type==='partner')return !get(q.spouse)&&
   !ancestorsOf(p.id).has(q.id)&&!ancestorsOf(q.id).has(p.id)&&
   !sibling(p).some(s=>s.id===q.id);
  const parent=type==='parent'?q:p,child=type==='parent'?p:q;
- if(parent.gen>=child.gen||ancestorsOf(parent.id).has(child.id))return false;
+ if(ancestorsOf(parent.id).has(child.id))return false;
  const ids=new Set(child.parents||[]);
  if(ids.has(parent.id))return false;
  ids.add(parent.id);
  if(type==='child'&&includePartner&&get(p.spouse)){
   const other=get(p.spouse);
-  if(other.id===child.id||other.gen>=child.gen||ancestorsOf(other.id).has(child.id))return false;
+  if(other.id===child.id||ancestorsOf(other.id).has(child.id))return false;
   ids.add(other.id);
  }
  return ids.size<=2;
@@ -597,7 +597,6 @@ function quickConnect(id){
   const previous=structuredClone(members);
   const saveBtn=$('quickSave'),includePartner=$('includePartner').checked;
   const [type]=connections[label];
-  const wasGenZero=type==='parent'&&p.gen===0;
   const prevTarget=existing?structuredClone(get(chosen)):null;
   const added=existing?linkExisting(p,label,get(chosen),includePartner):linkRelative(p,label,$('quickName').value,includePartner);
   if(!added)return toast(existing?'Choose an eligible member.':'Please enter a name.');
@@ -609,7 +608,7 @@ function quickConnect(id){
     members=previous;
     const payload=existing
      ?{anchorId:p.id,anchorName:p.name,targetId:rec.id,targetName:rec.name,label,linkType:type,includePartner,targetTerms:rec.terms!==prevTarget?.terms?rec.terms:undefined,targetRole:rec.role!==prevTarget?.role?rec.role:undefined}
-     :{id:rec.id,name:rec.name,role:rec.role,gen:rec.gen,terms:rec.terms,parents:rec.parents,anchorId:p.id,anchorName:p.name,label,linkType:type,shiftGens:wasGenZero,includePartner};
+     :{id:rec.id,name:rec.name,role:rec.role,gen:rec.gen,terms:rec.terms,parents:rec.parents,anchorId:p.id,anchorName:p.name,label,linkType:type,includePartner};
     await cloud.submitChangeRequest({action:existing?'link_relation':'add_member',targetMemberId:existing?rec.id:p.id,payload,note});
     closeModal();toast('Sent to owner for approval');return;
    }
@@ -620,9 +619,9 @@ function quickConnect(id){
      targetRole:get(added).role!==prevTarget?.role?get(added).role:undefined,
     })
     :await cloud.createMemberWithLinks({
-     member:get(added),allMembers:members,type,anchorId:p.id,shiftGens:wasGenZero,includePartner,
+     member:get(added),allMembers:members,type,anchorId:p.id,includePartner,
     });
-   members=fresh.members;
+   members=fresh.members;pendingRemote=null;
    selected=added;profileTab='Details';closeModal();
    if(view!=='tree')setView('tree',false);
    refresh();toast(existing?get(added).name+' connected as '+label.toLowerCase()+' of '+p.name:label+' added for '+p.name);
@@ -639,7 +638,7 @@ function editMember(id){
  let p=get(id)||{name:'',role:'',gen:gens().length?Math.max(0,...gens()):0,birth:'',death:'',parents:[]};
  let opts=(value,filter)=>'<option value="">None</option>'+members.filter(filter).map(q=>'<option value="'+esc(q.id)+'" '+(q.id===value?'selected':'')+'>'+esc(q.name)+'</option>').join('');
  const title=owner?(id?'Edit member':'Add person'):(id?'Request profile edit':'Suggest new person');
- openModal(title,'<form id="memberForm"><div class="form-grid"><div class="form-field wide"><label for="name">Full name</label><input id="name" required maxlength="80" value="'+esc(p.name)+'"></div><div class="form-field"><label for="role">Relationship / role</label><input id="role" maxlength="80" placeholder="e.g. You, Parent, Lead" value="'+esc(p.role)+'"></div><div class="form-field"><label for="gen">Generation</label><input type="number" id="gen" min="1" max="20" value="'+(p.gen+1)+'" required></div><div class="form-field"><label for="birth">Birth year</label><input id="birth" type="number" min="1000" max="2100" value="'+esc(p.birth)+'"></div><div class="form-field"><label for="death">Death year (optional)</label><input id="death" type="number" min="1000" max="2100" value="'+esc(p.death)+'"></div><div class="form-field"><label for="terms">Family terms</label><select id="terms">'+[['','From role'],['m','Uncle, father, son'],['f','Aunt, mother, daughter'],['n','Neutral']].map(([k,v])=>'<option value="'+k+'" '+(p.terms===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="form-field"><label for="parent1">Parent 1</label><select id="parent1">'+opts(p.parents?.[0],q=>q.id!==id)+'</select></div><div class="form-field"><label for="parent2">Parent 2</label><select id="parent2">'+opts(p.parents?.[1],q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="partner">Partner</label><select id="partner">'+opts(p.spouse,q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="location">Location</label><input id="location" maxlength="100" value="'+esc(p.location)+'" placeholder="City, country"></div><div class="form-field wide"><label for="bio">About</label><textarea id="bio" rows="3" maxlength="500" placeholder="A little about this person">'+esc(p.bio)+'</textarea></div><div class="form-field wide"><label for="photo">Portrait (optional)</label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><span class="modal-note">'+(owner?'Stored privately in Supabase Storage (signed URLs only). Up to 700 KB.':'Held privately for owner approval before appearing on the tree. Up to 700 KB.')+'</span></div>'+(!owner?'<div class="form-field wide"><label for="submitterNote">Note for owner (optional)</label><input id="submitterNote" maxlength="300" placeholder="Explain what is being added or updated"></div>':'')+'</div><div class="form-actions">'+(id?'<button type="button" class="subtle-btn danger" id="deleteMember">'+(owner?'Delete':'Request delete')+'</button>':'')+'<button type="button" class="subtle-btn" id="cancelEdit">Cancel</button><button class="primary" id="saveMemberBtn" type="submit">'+(owner?'Save':'Submit for approval')+'</button></div></form>','edit');
+ openModal(title,'<form id="memberForm"><div class="form-grid"><div class="form-field wide"><label for="name">Full name</label><input id="name" required maxlength="80" value="'+esc(p.name)+'"></div><div class="form-field"><label for="role">Relationship / role</label><input id="role" maxlength="80" placeholder="e.g. You, Parent, Lead" value="'+esc(p.role)+'"></div><div class="form-field"><label for="gen">Generation (automatic when linked)</label><input type="number" id="gen" min="1" max="20" value="'+(p.gen+1)+'" required></div><div class="form-field"><label for="birth">Birth year</label><input id="birth" type="number" min="1000" max="2100" value="'+esc(p.birth)+'"></div><div class="form-field"><label for="death">Death year (optional)</label><input id="death" type="number" min="1000" max="2100" value="'+esc(p.death)+'"></div><div class="form-field"><label for="terms">Family terms</label><select id="terms">'+[['','From role'],['m','Uncle, father, son'],['f','Aunt, mother, daughter'],['n','Neutral']].map(([k,v])=>'<option value="'+k+'" '+(p.terms===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="form-field"><label for="parent1">Parent 1</label><select id="parent1">'+opts(p.parents?.[0],q=>q.id!==id)+'</select></div><div class="form-field"><label for="parent2">Parent 2</label><select id="parent2">'+opts(p.parents?.[1],q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="partner">Partner</label><select id="partner">'+opts(p.spouse,q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="location">Location</label><input id="location" maxlength="100" value="'+esc(p.location)+'" placeholder="City, country"></div><div class="form-field wide"><label for="bio">About</label><textarea id="bio" rows="3" maxlength="500" placeholder="A little about this person">'+esc(p.bio)+'</textarea></div><div class="form-field wide"><label for="photo">Portrait (optional)</label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><span class="modal-note">'+(owner?'Stored privately in Supabase Storage (signed URLs only). Up to 700 KB.':'Held privately for owner approval before appearing on the tree. Up to 700 KB.')+'</span></div>'+(!owner?'<div class="form-field wide"><label for="submitterNote">Note for owner (optional)</label><input id="submitterNote" maxlength="300" placeholder="Explain what is being added or updated"></div>':'')+'</div><div class="form-actions">'+(id?'<button type="button" class="subtle-btn danger" id="deleteMember">'+(owner?'Delete':'Request delete')+'</button>':'')+'<button type="button" class="subtle-btn" id="cancelEdit">Cancel</button><button class="primary" id="saveMemberBtn" type="submit">'+(owner?'Save':'Submit for approval')+'</button></div></form>','edit');
  $('cancelEdit').onclick=closeModal;
  if(id)$('deleteMember').onclick=async()=>{
   if(!requireEditor('delete members'))return;
@@ -670,9 +669,8 @@ function editMember(id){
   let gen=+$('gen').value-1,pa=[...new Set([$('parent1').value,$('parent2').value].filter(Boolean))],sp=$('partner').value,birth=$('birth').value,death=$('death').value;
   let name=$('name').value.trim();
   if(!name)return toast('Please enter a name.');
-  if(pa.some(x=>get(x).gen>=gen))return toast('Parents must be in an earlier generation.');
-  if(id&&members.some(q=>(q.parents||[]).includes(id)&&q.gen<=gen))return toast('A child must be in a later generation.');
-  if(sp&&get(sp).gen!==gen)return toast('Partners must share a generation.');
+  if(!Number.isInteger(gen)||gen<0||gen>19)return toast('Choose a generation from 1 to 20.');
+  if(pa.some(x=>!get(x)||x===id||id&&ancestorsOf(x).has(id)))return toast('A person cannot be their own ancestor.');
   if(sp&&get(sp).spouse&&get(sp).spouse!==id)return toast('That member already has a partner.');
   if(birth&&death&&+death<+birth)return toast('Death year cannot be before birth year.');
   let file=$('photo').files[0];
@@ -707,7 +705,7 @@ function editMember(id){
    if(id)members=members.map(q=>q.id===id?next:q);else members.push(next);
    const fresh=await cloud.saveMember({member:next,isNew:!id,oldSpouseId,allMembers:members});
    if(oldPhotoToDelete)await cloud.deletePortrait(oldPhotoToDelete);
-   members=fresh.members;selected=newId;closeModal();refresh();toast('Saved to Hierarchy');
+   members=fresh.members;pendingRemote=null;selected=newId;closeModal();refresh();toast('Saved to Hierarchy');
   }catch(err){
    members=previous;
    btn.disabled=false;btn.textContent=owner?'Save':'Submit for approval';
@@ -876,7 +874,7 @@ function settings(){
   '<div class="settings-row"><div><h3>Sign out</h3><p>Clear your session from this browser.</p></div><button class="subtle-btn danger" id="settingsSignOut">Sign out</button></div>','settings');
  $('settingsAuth').onclick=()=>openAuthModal();
  $('settingsSignOut').onclick=async()=>{try{await cloud.signOut();updateCloudUI(cloud.getState());closeModal();setLocked(true);renderAuthGate('You have signed out safely.');toast('Signed out')}catch(err){toast(err.message||'Could not sign out.')}};
- $('export').onclick=()=>{if(!members.length)return toast('No records to export yet.');const url=URL.createObjectURL(new Blob([JSON.stringify(members,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='hierarchy-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported')};
+ $('export').onclick=()=>{if(!members.length)return toast('No records to export yet.');const url=URL.createObjectURL(new Blob([JSON.stringify(members.map(({photoUrl,...p})=>p),null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='hierarchy-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Backup exported')};
  $('import').onclick=()=>{if(!requireEditor('import records to Supabase'))return;$('importFile').click()};
  $('importFile').onchange=async()=>{
   if(!requireEditor('import records to Supabase'))return;

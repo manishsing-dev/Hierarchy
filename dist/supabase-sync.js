@@ -229,27 +229,25 @@ window.HierarchyCloud = (() => {
     }
   }
 
+  async function decodeSnapshot(snapshot) {
+    if (!snapshot || !Array.isArray(snapshot.members) || !Array.isArray(snapshot.relationships)) {
+      throw new Error('Hierarchy response was incomplete. Refresh before retrying.');
+    }
+    let urlMap = new Map();
+    try { urlMap = await signPaths(snapshot.members.map(r => r.photo_path)); }
+    catch (err) { console.warn('Portrait refresh failed:', err?.message || 'Network error'); }
+    settings = snapshot.settings || null;
+    status = 'live';
+    lastSync = new Date().toISOString();
+    return { members: mapRows(snapshot.members, snapshot.relationships, urlMap), settings };
+  }
+
   async function fetchAll() {
     if (!client) throw new Error('Supabase is not configured.');
     if (!canView()) throw new Error('Sign in with an authorized account to load Hierarchy.');
-    const [mRes, rRes, sRes] = await Promise.all([
-      client
-        .from('family_members')
-        .select('id,name,role,gen,birth,death,terms,location,bio,photo_path,connection_color,spouse_id,sort_order,created_at')
-        .order('gen', { ascending: true })
-        .order('sort_order', { ascending: true })
-        .order('created_at', { ascending: true }),
-      client.from('family_relationships').select('parent_id,child_id'),
-      client.from('tree_settings').select('id,family_title,default_theme,default_palette,updated_at').eq('id', 1).maybeSingle(),
-    ]);
-    if (mRes.error) throw mRes.error;
-    if (rRes.error) throw rRes.error;
-    if (sRes.error) throw sRes.error;
-    const urlMap = await signPaths((mRes.data || []).map(r => r.photo_path));
-    settings = sRes.data || null;
-    status = 'live';
-    lastSync = new Date().toISOString();
-    return { members: mapRows(mRes.data, rRes.data, urlMap), settings };
+    const { data, error } = await client.rpc('hierarchy_snapshot');
+    if (error) throw error;
+    return decodeSnapshot(data);
   }
 
   function subscribeRealtime() {
@@ -545,104 +543,50 @@ window.HierarchyCloud = (() => {
   }
 
   // --- Owner Live CRUD ---
-  async function createMemberWithLinks({ member, allMembers, type, anchorId, shiftGens, includePartner }) {
+  async function createMemberWithLinks({ member, allMembers, type, anchorId, includePartner }) {
     if (!isOwner()) throw new Error('Only the owner can edit the live tree.');
     markLocalWrite();
-    if (shiftGens) {
-      const { error } = await client.rpc('shift_generations_up');
-      if (error) throw error;
-    }
     const idx = allMembers.findIndex(m => m.id === member.id);
-    const row = toDbRow(member, idx >= 0 ? idx : allMembers.length, type === 'partner');
-    const { error: insertErr } = await client.from('family_members').insert(row);
-    if (insertErr) throw insertErr;
-
-    if (type === 'partner') {
-      const { error: spErr } = await client.from('family_members').update({ spouse_id: member.id }).eq('id', anchorId);
-      if (spErr) throw spErr;
-      await Promise.all(
-        allMembers.filter(m => m.gen === member.gen).map((m, i) =>
-          client.from('family_members').update({ sort_order: allMembers.indexOf(m) >= 0 ? allMembers.indexOf(m) : i }).eq('id', m.id)
-        )
-      );
-    } else if (type === 'parent') {
-      const { error: relErr } = await client.from('family_relationships').insert({ parent_id: member.id, child_id: anchorId });
-      if (relErr) throw relErr;
-    } else if (type === 'child') {
-      const anchor = allMembers.find(m => m.id === anchorId);
-      const parentIds = [anchorId];
-      if (includePartner && anchor?.spouse) parentIds.push(anchor.spouse);
-      const { error: relErr } = await client.from('family_relationships').insert(parentIds.map(parent_id => ({ parent_id, child_id: member.id })));
-      if (relErr) throw relErr;
-    }
-    return fetchAll();
+    const { data, error } = await client.rpc('hierarchy_save_member', {
+      p_member: toDbRow(member, idx >= 0 ? idx : allMembers.length, false),
+      p_parents: [], p_is_new: true, p_anchor: anchorId, p_type: type,
+      p_include_partner: Boolean(includePartner),
+    });
+    if (error) throw error;
+    return decodeSnapshot(data);
   }
 
-  async function linkExistingRelation({ anchorId, targetId, type, includePartner, partnerId, allMembers, targetTerms, targetRole }) {
+  async function linkExistingRelation({ anchorId, targetId, type, includePartner, targetTerms, targetRole }) {
     if (!isOwner()) throw new Error('Only the owner can link live members.');
     markLocalWrite();
-    if (type === 'partner') {
-      const { error: e1 } = await client.from('family_members').update({ spouse_id: targetId }).eq('id', anchorId);
-      if (e1) throw e1;
-      const { error: e2 } = await client.from('family_members').update({ spouse_id: anchorId }).eq('id', targetId);
-      if (e2) throw e2;
-      await Promise.all(allMembers.map((m, i) => client.from('family_members').update({ sort_order: i }).eq('id', m.id)));
-    } else {
-      const parentId = type === 'parent' ? targetId : anchorId;
-      const childId = type === 'parent' ? anchorId : targetId;
-      const edges = [{ parent_id: parentId, child_id: childId }];
-      if (type === 'child' && includePartner && partnerId) edges.push({ parent_id: partnerId, child_id: childId });
-      const { error: relErr } = await client
-        .from('family_relationships')
-        .upsert(edges, { onConflict: 'parent_id,child_id', ignoreDuplicates: true });
-      if (relErr) throw relErr;
-    }
-    const meta = {};
-    if (targetTerms !== undefined) meta.terms = targetTerms;
-    if (targetRole !== undefined) meta.role = targetRole;
-    if (Object.keys(meta).length) {
-      const { error: mErr } = await client.from('family_members').update(meta).eq('id', targetId);
-      if (mErr) throw mErr;
-    }
-    return fetchAll();
+    const { data, error } = await client.rpc('hierarchy_link_members', {
+      p_anchor: anchorId, p_target: targetId, p_type: type,
+      p_include_partner: Boolean(includePartner), p_target_terms: targetTerms ?? null,
+      p_target_role: targetRole ?? null,
+    });
+    if (error) throw error;
+    return decodeSnapshot(data);
   }
 
-  async function saveMember({ member, isNew, oldSpouseId, allMembers }) {
+  async function saveMember({ member, isNew, allMembers }) {
     if (!isOwner()) throw new Error('Only the owner can save live changes.');
     markLocalWrite();
     const idx = allMembers.findIndex(m => m.id === member.id);
-    const row = toDbRow(member, idx >= 0 ? idx : allMembers.length, true);
-    if (isNew) {
-      const { error } = await client.from('family_members').insert(row);
-      if (error) throw error;
-    } else {
-      const { error } = await client.from('family_members').update(row).eq('id', member.id);
-      if (error) throw error;
-    }
-    if (oldSpouseId && oldSpouseId !== member.spouse) {
-      await client.from('family_members').update({ spouse_id: null }).eq('id', oldSpouseId);
-    }
-    if (member.spouse) {
-      const { error } = await client.from('family_members').update({ spouse_id: member.id }).eq('id', member.spouse);
-      if (error) throw error;
-    }
-    const { error: delErr } = await client.from('family_relationships').delete().eq('child_id', member.id);
-    if (delErr) throw delErr;
-    const parentIds = [...new Set(member.parents || [])];
-    if (parentIds.length) {
-      const { error: insErr } = await client.from('family_relationships').insert(parentIds.map(parent_id => ({ parent_id, child_id: member.id })));
-      if (insErr) throw insErr;
-    }
-    return fetchAll();
+    const { data, error } = await client.rpc('hierarchy_save_member', {
+      p_member: toDbRow(member, idx >= 0 ? idx : allMembers.length, true),
+      p_parents: [...new Set(member.parents || [])], p_is_new: Boolean(isNew),
+    });
+    if (error) throw error;
+    return decodeSnapshot(data);
   }
 
   async function deleteMember(id, photoPath) {
     if (!isOwner()) throw new Error('Only the owner can delete members.');
     markLocalWrite();
-    const { error } = await client.from('family_members').delete().eq('id', id);
+    const { data, error } = await client.rpc('hierarchy_remove_member', { p_id: id });
     if (error) throw error;
     await deletePortrait(photoPath);
-    return fetchAll();
+    return decodeSnapshot(data);
   }
 
   async function updateColor(id, color) {
@@ -656,37 +600,11 @@ window.HierarchyCloud = (() => {
   async function replaceAllMembers(list) {
     if (!isOwner()) throw new Error('Only the owner can import data.');
     markLocalWrite();
-    const { data: existing, error: exErr } = await client.from('family_members').select('id');
-    if (exErr) throw exErr;
-    const keepIds = new Set(list.map(m => m.id));
-    const removeIds = (existing || []).map(r => r.id).filter(id => !keepIds.has(id));
-    const rows = list.map((m, i) => toDbRow(m, i, false));
-    if (rows.length) {
-      const { error: upErr } = await client.from('family_members').upsert(rows, { onConflict: 'id' });
-      if (upErr) throw upErr;
-    }
-    const { error: clrRelErr } = await client.from('family_relationships').delete().not('parent_id', 'is', null);
-    if (clrRelErr) throw clrRelErr;
-    const edges = [];
-    for (const m of list) {
-      for (const pid of [...new Set(m.parents || [])]) {
-        if (keepIds.has(pid) && pid !== m.id) edges.push({ parent_id: pid, child_id: m.id });
-      }
-    }
-    if (edges.length) {
-      const { error: insRelErr } = await client.from('family_relationships').insert(edges);
-      if (insRelErr) throw insRelErr;
-    }
-    await Promise.all(
-      list.map(m =>
-        client.from('family_members').update({ spouse_id: m.spouse && keepIds.has(m.spouse) && m.spouse !== m.id ? m.spouse : null }).eq('id', m.id)
-      )
-    );
-    if (removeIds.length) {
-      const { error: delErr } = await client.from('family_members').delete().in('id', removeIds);
-      if (delErr) throw delErr;
-    }
-    return fetchAll();
+    const { data, error } = await client.rpc('hierarchy_restore_members', {
+      p_entries: list.map((m, i) => ({ member: toDbRow(m, i), parents: [...new Set(m.parents || [])] })),
+    });
+    if (error) throw error;
+    return decodeSnapshot(data);
   }
 
   // --- Change Request Queue (Contributors submit; Owner approves/rejects) ---
@@ -756,9 +674,6 @@ window.HierarchyCloud = (() => {
           sortOrder: currentMembers.length,
         };
         if (p.anchorId && p.linkType) {
-          if (p.shiftGens) {
-            await client.rpc('shift_generations_up');
-          }
           const copy = [...currentMembers];
           const anchor = copy.find(m => m.id === p.anchorId);
           if (p.linkType === 'partner' && anchor) copy.splice(copy.indexOf(anchor) + 1, 0, newMember);
@@ -768,7 +683,6 @@ window.HierarchyCloud = (() => {
             allMembers: copy,
             type: p.linkType,
             anchorId: p.anchorId,
-            shiftGens: false,
             includePartner: Boolean(p.includePartner),
           });
         } else {

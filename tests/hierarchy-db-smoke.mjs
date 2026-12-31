@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const { PGlite } = await import(process.env.PGLITE_MODULE || '@electric-sql/pglite');
+const db = new PGlite();
+const old=fs.readFileSync(new URL('../supabase/migrations/20261231000001_hierarchy_private_schema.sql',import.meta.url),'utf8');
+const migration=fs.readFileSync(new URL('../supabase/migrations/20261231000002_hierarchy_atomic_generations.sql',import.meta.url),'utf8');
+await db.exec(`
+create role anon; create role authenticated; create schema auth; create schema storage; create schema extensions;
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
+alter table storage.objects enable row level security;
+create function storage.foldername(text) returns text[] language sql immutable as $$ select string_to_array($1,'/') $$;
+create publication supabase_realtime;
+`);
+await db.exec(old);
+const owner='00000000-0000-0000-0000-000000000001',contributor='00000000-0000-0000-0000-000000000002';
+await db.query("insert into auth.users(id,email) values($1,'owner@example.invalid'),($2,'contributor@example.invalid')",[owner,contributor]);
+await db.query("insert into public.workspace_members(user_id,email,role) values($1,'owner@example.invalid','owner'),($2,'contributor@example.invalid','contributor')",[owner,contributor]);
+// Reproduce a stale existing generation before installing the migration.
+await db.exec("insert into public.family_members(id,name,gen) values('self','Fixture Self',0),('mother','Fixture Mother',0); insert into public.family_relationships(parent_id,child_id) values('mother','self'); grant truncate on public.family_members to authenticated;");
+await db.exec(migration);
+const row=(id,gen=0,spouse=null)=>({id,name:'Fixture '+id,role:'Member',gen,birth:'',death:'',terms:'',location:'',bio:'',photo_path:null,connection_color:null,spouse_id:spouse,sort_order:0});
+async function as(uid){await db.exec("reset role;");await db.query("select set_config('request.jwt.claim.sub',$1,false)",[uid]);await db.exec("set role authenticated");}
+async function save(id,gen=0,parents=[],anchor=null,type=null,include=false,spouse=null,isNew=true){
+ return db.query('select public.hierarchy_save_member($1::jsonb,$2::text[],$3,$4,$5,$6)',[JSON.stringify(row(id,gen,spouse)),parents,isNew,anchor,type,include]);
+}
+async function link(anchor,target,type,include=false){return db.query('select public.hierarchy_link_members($1,$2,$3,$4)',[anchor,target,type,include]);}
+async function generations(){return Object.fromEntries((await db.query('select id,gen from public.family_members order by id')).rows.map(r=>[r.id,r.gen]));}
+async function snapshot(){return JSON.stringify((await db.query('select id,gen,spouse_id from public.family_members order by id')).rows)+JSON.stringify((await db.query('select parent_id,child_id from public.family_relationships order by 1,2')).rows);}
+await as(owner);
+assert.deepEqual(await generations(),{mother:0,self:1});
+const saved=await save('grandmother',0,[],'mother','parent');
+assert.equal(Object.values(saved.rows[0])[0].members.length,3);
+assert.equal(Object.values(saved.rows[0])[0].relationships.length,2);
+assert.deepEqual(await generations(),{grandmother:0,mother:1,self:2});
+await save('father',0,[],'self','parent');
+assert.equal((await generations()).father,1);
+await save('partner',0,[],'self','partner');
+await save('child',0,[],'self','child',true);
+assert.equal((await generations()).partner,2);
+assert.equal((await generations()).child,3);
+assert.equal((await db.query("select count(*)::int n from public.family_relationships where child_id='child'")).rows[0].n,2);
+await save('unconnected',7);
+assert.equal((await generations()).unconnected,7);
+await link('child','unconnected','child');
+assert.equal((await generations()).unconnected,4);
+let before=await snapshot();
+await assert.rejects(save('third-parent',0,[],'self','parent'),/at most two/);
+assert.equal(await snapshot(),before);
+await assert.rejects(link('grandmother','child','parent'),/incompatible generations/);
+assert.equal(await snapshot(),before);
+await assert.rejects(save('bad',0,['does-not-exist']),/foreign key/);
+assert.equal(await snapshot(),before);
+await assert.rejects(save('not-there',0,[],null,null,false,null,false),/no longer exists/);
+assert.equal(await snapshot(),before);
+// Editing/adding through an explicit form automatically normalizes connected generation.
+await save('sibling',0,['mother','father']);
+assert.equal((await generations()).sibling,2);
+await save('sibling',19,['mother','father'],null,null,false,null,false);
+assert.equal((await generations()).sibling,2);
+before=await snapshot();
+await as(contributor);
+await assert.rejects(save('forbidden'),/Owner access required/);
+await assert.rejects(link('child','grandmother','parent'),/Owner access required/);
+await assert.rejects(db.exec('truncate public.family_members cascade'),/permission denied/);
+assert.equal(await snapshot(),before);
+await assert.rejects(db.query('select public.hierarchy_restore_members($1::jsonb)',[JSON.stringify([{member:row('blocked'),parents:[]}])]),/Owner access required/);
+await db.exec('reset role; set role anon;');
+await assert.rejects(db.exec('select * from public.family_members'),/permission denied/);
+await db.exec('reset role');
+await as(owner);
+const backupBefore=await snapshot();
+await assert.rejects(db.query('select public.hierarchy_restore_members($1::jsonb)',[JSON.stringify([{member:row('broken'),parents:['missing']}])]),/unknown parent/);
+assert.equal(await snapshot(),backupBefore);
+await db.query('select public.hierarchy_remove_member($1)',['unconnected']);
+assert.equal((await generations()).unconnected,undefined);
+const restored=await db.query('select public.hierarchy_restore_members($1::jsonb)',[JSON.stringify([{member:row('a',9,'b'),parents:[]},{member:row('b',8,'a'),parents:[]},{member:row('c',0),parents:['a','b']}])]);
+const snap=Object.values(restored.rows[0])[0];
+assert.equal(snap.members.length,3);
+assert.deepEqual(await generations(),{a:0,b:0,c:1});
+await db.exec('reset role');
+assert.equal((await db.query("select count(*)::int n from public.family_relationships r join public.family_members p on p.id=r.parent_id join public.family_members c on c.id=r.child_id where c.gen<>p.gen+1")).rows[0].n,0);
+console.log('PASS: migration, existing data repair, parent/grandparent, partner and two co-parents, standalone placement, existing-link re-level, snapshot round trip, atomic rollback, delete, backup restore, owner/contributor and anon privileges.');
+await db.close();
