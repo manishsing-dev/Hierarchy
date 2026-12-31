@@ -12,16 +12,16 @@
 <main id="main">
 <section class="tree-layout" id="treeView">
 <aside class="sidebar">
-<div class="family-title"><div class="sample-label"><span></span> FAMILY WORKSPACE</div><h1>The Tiwari<br><em>Family</em></h1><p>Every person, every connection. A story that grows with you.</p></div>
+<div class="family-title"><div class="sample-label"><span></span> FAMILY WORKSPACE</div><h1>The Tiwari <br><em>Family</em></h1><p>Every person, every connection. A story that grows with you.</p></div>
 <div class="stats" id="stats"></div>
 <button class="primary add-button" id="addMember"><span>＋</span> Add family member</button>
 <div class="sidebar-bottom"><div class="legend"><i class="line-swatch"></i> Family connection</div><div class="legend"><i class="spouse-swatch">◌</i> Partnership</div><p>Demo family · Edit to make it yours</p></div>
 </aside>
 <section class="tree-area" aria-label="Interactive family tree">
-<div class="tree-top"><div><h2>Family tree</h2><p id="generationSummary"></p></div><div class="tree-actions"><button class="small-btn" id="fit" title="Fit entire tree">⌗ <span>Fit</span></button><button class="small-btn" id="focus" title="Focus selected member">◎ <span>Focus</span></button></div></div>
+<div class="tree-top"><div><h2>Family tree</h2><p id="generationSummary"></p></div><div class="tree-actions"><button class="small-btn" id="trace">Trace path</button><button class="small-btn" id="fit" title="Fit entire tree">⌗ <span>Fit</span></button><button class="small-btn" id="expandTree" title="Expand tree" aria-label="Expand tree">⛶</button><button class="small-btn" id="focus" title="Focus selected member">◎ <span>Focus</span></button></div></div>
 <div id="viewport" aria-label="Drag to explore the tree, pinch or scroll to zoom"><canvas id="connections" aria-hidden="true"></canvas><canvas id="flowCanvas" aria-hidden="true"></canvas><div id="stage"><div id="nodes"></div></div><div class="viewport-hint">Drag to explore · Scroll or pinch to zoom</div></div>
 <div class="canvas-tools"><button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLabel">100%</span><button id="zoomIn" aria-label="Zoom in">+</button></div>
-<button class="picker-toggle" id="pickerOpen"><span class="grip"></span><span class="mini-avatars" id="miniAvatars"></span><span class="picker-caption">Find a family member</span><span class="up-tip">⌃</span></button>
+<div id="trip" aria-live="polite" hidden></div><button class="picker-toggle" id="pickerOpen"><span class="grip"></span><span class="mini-avatars" id="miniAvatars"></span><span class="picker-caption">Find a family member</span><span class="up-tip">⌃</span></button>
 </section>
 <aside class="inspector" id="inspector"></aside>
 </section>
@@ -32,5 +32,5 @@
 <div class="picker" id="picker" aria-modal="true" role="dialog" aria-label="Family member carousel" hidden><button class="picker-dismiss" aria-label="Close member carousel"></button><div class="arc-shell" id="arcShell"><div class="arc-surface"></div><button class="arc-handle" id="pickerClose" aria-label="Close member carousel"><span></span></button><div class="arc-cards" id="arcCards"></div><button class="arc-nav prev" id="prev" aria-label="Previous person">‹</button><button class="arc-nav next" id="next" aria-label="Next person">›</button><div class="dots" id="dots" aria-hidden="true"></div></div></div>
 <div class="modal-layer" id="modal" hidden><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><h2 id="modalTitle"></h2><button class="icon-btn" id="closeModal" aria-label="Close">×</button></div><div id="modalBody"></div></section></div>
 <div id="toast" role="status"></div>
-<script src="app.js"></script>
+<script src="journey.js"></script><script src="app.js"></script>
 </body></html>
