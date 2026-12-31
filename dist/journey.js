@@ -34,21 +34,29 @@ function choosePath(){
  $('fromPerson').onchange=$('toPerson').onchange=preview;preview();
  $('traceNow').onclick=()=>{closeModal();route=result;step=0;showStep(true);replayTrace()};
 }
-function showStep(overview=false){
+function showStep(overview=false,automatic=false){
+ if(!automatic)stopTour();
  const current=route[step];if(!current)return;
  selected=current.id;profileTab='Details';
+ const headline=step?describePath(route.slice(0,step+1)):'Starting with '+get(current.id).name;
+ const via=step?(kinship(route[step-1].id,current.id)||current.via)+' of '+get(route[step-1].id).name:'Start';
  $('trip').hidden=false;$('pickerOpen').hidden=true;
- $('trip').innerHTML='<button id="backHop" aria-label="Previous relative" '+(step===0?'disabled':'')+'>‹</button><button id="overview" title="Fit connection">'+avatar(get(selected))+'<span><small>'+ (step+1)+' / '+route.length+' · '+current.via+'</small><strong>'+esc(get(selected).name)+'</strong></span></button><button id="nextHop" aria-label="Next relative" '+(step===route.length-1?'disabled':'')+'>›</button><button id="endTrip" aria-label="Exit path">×</button>';
- $('trip').insertAdjacentHTML('afterbegin','<div class="kinTitle">'+esc(describePath(route))+'</div><button id="playTrace" title="Replay path" aria-label="Replay path">↻</button>');
- $('playTrace').onclick=()=>{step=0;showStep(true);replayTrace()};
+ $('trip').innerHTML='<button id="backHop" aria-label="Previous relative" '+(step===0?'disabled':'')+'>‹</button><button id="overview" title="Fit connection">'+avatar(get(selected))+'<span><small>'+ (step+1)+' / '+route.length+' · '+esc(via)+'</small><strong>'+esc(get(selected).name)+'</strong></span></button><button id="nextHop" aria-label="Next relative" '+(step===route.length-1?'disabled':'')+'>›</button><button id="endTrip" aria-label="Exit path">×</button>';
+ $('trip').insertAdjacentHTML('afterbegin','<div class="kinTitle">'+esc(headline)+'</div><button id="playTrace" title="Replay path" aria-label="Replay path">↻</button>');
+ $('playTrace').onclick=()=>{
+  if(tourFrame)return pauseTour();
+  if(paused)return resumeTour();
+  step=0;showStep(true);replayTrace()
+ };
+ setTransport();
  $('backHop').onclick=()=>{step--;showStep()};$('nextHop').onclick=()=>{step++;showStep()};$('overview').onclick=()=>showStep(true);$('endTrip').onclick=()=>endPath(true);
  for(const el of document.querySelectorAll('.node')){
   const id=el.dataset.node;
   el.classList.toggle('dimmed',!route.some(q=>q.id===id));
-  el.classList.toggle('selected',id===selected);el.querySelector('.node-dot')?.remove();
+  el.classList.toggle('energized',id===selected);el.classList.toggle('selected',id===selected);el.querySelector('.node-dot')?.remove();
   if(id===selected)el.insertAdjacentHTML('afterbegin','<i class="node-dot"></i>');
  }
- renderInspector();prepareConnections();updateTransform();
+ renderInspector();if(automatic)return;prepareConnections();updateTransform();
  const v=$('viewport'),pts=(overview?route:[current]).map(q=>positions[q.id]);
  const l=Math.min(...pts.map(p=>p.x)),r=Math.max(...pts.map(p=>p.x+p.w)),t=Math.min(...pts.map(p=>p.y)),b=Math.max(...pts.map(p=>p.y+p.h));
  const s=Math.min(overview?1.1:1.38,(v.clientWidth-32)/(r-l),(v.clientHeight-48)/(b-t));
@@ -56,7 +64,7 @@ function showStep(overview=false){
 }
 function endPath(reset=false){
  if(!route.length)return;
- document.querySelectorAll('.energized').forEach(el=>el.classList.remove('energized'));litMember=null;route=[];$('trip').hidden=true;$('pickerOpen').hidden=false;
+ document.querySelectorAll('.energized').forEach(el=>el.classList.remove('energized'));stopTour();route=[];$('trip').hidden=true;$('pickerOpen').hidden=false;
  document.querySelectorAll('.dimmed').forEach(el=>el.classList.remove('dimmed'));
  prepareConnections();updateTransform();if(reset)initialFit();
 }
@@ -125,23 +133,82 @@ function describePath(path){
  }
  return get(b).name+' is '+get(a).name+'’s '+relation+'.';
 }
-let flowStart=0,litMember=null;
-function replayTrace(){
- flowStart=performance.now()+520;
- litMember=null;
- document.querySelectorAll('.energized').forEach(el=>el.classList.remove('energized'));
- wakeFlow();
+let tourFrame=0,flight=null,paused=false,elapsed=0,previousTime=0;
+const lead=900,rest=1350,travel=1850,period=rest+travel;
+const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+function frameFor(points,limit){
+ const v=$('viewport');
+ const l=Math.min(...points.map(p=>p.x)),r=Math.max(...points.map(p=>p.x+p.w));
+ const t=Math.min(...points.map(p=>p.y)),b=Math.max(...points.map(p=>p.y+p.h));
+ return {x:(l+r)/2,y:(t+b)/2,s:Math.min(limit,(v.clientWidth-36)/(r-l),(v.clientHeight-56)/(b-t))};
 }
-function animateTrace(ctx,now){
- if(route.length<2||reduceMotion.matches||!cords.length)return;
- const elapsed=Math.max(0,now-flowStart),duration=1450;
- const clock=elapsed%(cords.length*duration+1350),index=Math.min(cords.length-1,Math.floor(clock/duration));
- const t=Math.min(1,Math.max(0,(clock-index*duration-180)/1100));
- const id=route[index+(t>=.94?1:0)].id;
- if(id!==litMember){
-  litMember=id;
-  for(const el of document.querySelectorAll('.node'))el.classList.toggle('energized',el.dataset.node===id);
+function betweenFrames(a,b,f){return {x:lerp(a.x,b.x,f),y:lerp(a.y,b.y,f),s:lerp(a.s,b.s,f)}}
+function pointOnCord(c,t){
+ const d=c.length*t,pts=c.samples,j=Math.max(1,pts.findIndex(p=>p.d>=d));
+ const a=pts[j-1],b=pts[j],f=(d-a.d)/Math.max(.001,b.d-a.d);
+ return {x:lerp(a.x,b.x,f),y:lerp(a.y,b.y,f)};
+}
+function tourPose(ms,initial,points,wide){
+ const last=points.length-1;
+ if(ms<lead)return {step:0,pose:betweenFrames(initial,points[0],smooth(ms/lead))};
+ const clock=ms-lead,i=Math.min(last,Math.floor(clock/period)),local=clock-i*period;
+ if(i===last){
+  const progress=smooth((local-rest)/1150);
+  return {step:i,pose:betweenFrames(points[i],wide,progress),done:progress>=1};
  }
+ if(local<=rest)return {step:i,pose:points[i]};
+ const t=smooth((local-rest)/travel),a=points[i],b=points[i+1],c=cords[i];
+ const pos=pointOnCord(c,t);
+ // Move from the card center to the ribbon, then settle on the next portrait.
+ const posX=pos.x+(a.x-c.a.x)*(1-t)+(b.x-c.b.x)*t;
+ const posY=pos.y+(a.y-c.a.y)*(1-t)+(b.y-c.b.y)*t;
+ const s=lerp(a.s,b.s,t)*(1-.30*Math.sin(Math.PI*t)**2);
+ return {step:t>=.96?i+1:i,pose:{x:posX,y:posY,s},pulse:{index:i,t}};
+}
+function setTransport(){
+ const btn=$('playTrace');if(!btn)return;
+ const label=tourFrame?'Pause trace':paused?'Resume trace':'Replay path';
+ btn.textContent=tourFrame?'Ⅱ':paused?'▶':'↻';
+ btn.title=label;btn.setAttribute('aria-label',label);
+}
+function stopTour(){
+ cancelAnimationFrame(tourFrame);tourFrame=0;flight=null;paused=false;setTransport();
+}
+function pauseTour(){
+ if(!tourFrame)return;
+ cancelAnimationFrame(tourFrame);tourFrame=0;paused=true;setTransport();
+}
+let origin;
+function replayTrace(){
+ stopTour();cancelCamera();
+ if(reduceMotion.matches){step=0;showStep(true);return}
+ const v=$('viewport');
+ origin={x:(v.clientWidth/2-tx)/scale,y:((v.clientHeight-20)/2-ty)/scale,s:scale};
+ elapsed=0;resumeTour();
+}
+function resumeTour(){
+ paused=false;previousTime=performance.now();tourFrame=requestAnimationFrame(follow);setTransport();
+}
+function follow(now){
+ if(!route.length||view!=='tree'||reduceMotion.matches){stopTour();return}
+ if(document.hidden||!$('modal').hidden||!$('picker').hidden){previousTime=now;tourFrame=requestAnimationFrame(follow);return}
+ elapsed+=Math.max(0,Math.min(80,now-previousTime));previousTime=now;
+ const v=$('viewport'),all=route.map(q=>positions[q.id]);
+ const state=tourPose(elapsed,origin,all.map(p=>frameFor([p],1.48)),frameFor(all,1.08));
+ if(state.step!==step){step=state.step;showStep(false,true)}
+ flight=state.pulse||null;
+ scale=state.pose.s;tx=v.clientWidth/2-state.pose.x*scale;ty=(v.clientHeight-20)/2-state.pose.y*scale;
+ updateTransform();
+ if(state.done){stopTour();return}
+ tourFrame=requestAnimationFrame(follow);
+}
+function interruptTour(){if(tourFrame||paused)stopTour()}
+for(const type of ['pointerdown','wheel'])document.getElementById('viewport').addEventListener(type,interruptTour,{capture:true,passive:true});
+for(const id of ['fit','focus','zoomIn','zoomOut'])document.getElementById(id).addEventListener('click',interruptTour,true);
+function animateTrace(ctx,now){
+ if(!flight||!route.length||reduceMotion.matches)return;
+ const {index,t}=flight;
  const c=cords[index];
  if(!c||t<=0||t>=1)return;
  const head=t*c.length,tail=Math.min(105,c.length*.65);
