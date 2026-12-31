@@ -16,7 +16,7 @@ python3 - "$OUT" <<'PY'
 from pathlib import Path
 import sys
 p=Path('app/src/main/AndroidManifest.xml').read_text()
-p=p.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">','<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.manish.hierarchy.nativeapp" android:versionCode="2" android:versionName="0.2.0">')
+p=p.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">','<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.manish.hierarchy.nativeapp" android:versionCode="3" android:versionName="0.3.0">')
 p=p.replace('<activity android:name=".MainActivity"','<activity android:name="com.manish.hierarchy.MainActivity"')
 (Path(sys.argv[1])/'AndroidManifest.xml').write_text(p)
 PY
