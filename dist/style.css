@@ -203,3 +203,14 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 @media(max-width:850px){.tree-area:has(#trip:not([hidden])) .canvas-tools{display:none}#trip .kinTitle{min-height:3.55em}#trip #overview{min-height:46px}#trip #overview small{display:block;max-height:2.65em;overflow:auto}#trip{margin-bottom:4px}.tree-layout:has(#trip:not([hidden])) .sidebar{display:none}}
 @media(max-width:375px){.speedRow button{font-size:12px}}
 @media(max-height:540px){.tree-layout:has(#trip:not([hidden])) .sidebar,body:has(#trip:not([hidden])) .topbar,body:has(#trip:not([hidden])) .mobile-dock{display:none}.tree-layout:has(#trip:not([hidden])){padding:0;display:flex}.tree-layout:has(#trip:not([hidden])) .tree-area{flex:1}.tree-layout:has(#trip:not([hidden])) .inspector{display:none}#trip .kinTitle{min-height:0}#liveSpeed .speedRow button{min-height:32px}}
+
+.quick-connect,#quickSave{width:100%;min-height:46px;margin:12px 0}
+#quickForm{overflow-wrap:anywhere}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.quick-grid button{background:var(--choice-bg);color:var(--text);border:1px solid var(--choice-line);border-radius:14px;min-height:52px;font-size:15px;font-weight:600}
+.quick-grid button:is(:hover,[aria-pressed=true]){border-color:var(--choice-active);background:#a481ff2b}
+#quickFields{margin-top:18px}
+#quickForm input#quickName{font-size:16px;width:100%;min-height:46px}
+#coParent:not([hidden]){display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px;margin-top:6px}
+#includePartner{width:20px;height:20px;accent-color:#8464d5;flex:none}
+#advancedAdd{display:block;margin:8px auto 0;color:var(--muted);min-height:44px;text-decoration:underline;text-underline-offset:4px}
