@@ -1,0 +1,8 @@
+# Native Hierarchy v0.1 QA receipt, 31 December 2026
+
+Baseline website: b08a7de69c4e0a193fe4f42203a4001c6148fc31 (tree 7c3072aaa4aefcb4103d133160648030dadfa3a9); no web or database changes.
+Application package com.manish.hierarchy.nativeapp, version 0.1.0, code 1, Android API 26+, target 34, compile 36; no WebView. Only INTERNET permission. No backup, cleartext traffic disabled; no debuggable attribute. No family records or private credentials included.
+Official verified JDK 17.0.21.1+2, Kotlin 2.1.20, Android platform 36 r02, build-tools 36.0.0. Direct kotlinc/AAPT2/D8/zipalign/apksigner path succeeded after Gradle dependency resolution failed due build-host proxy changing. Gradle lint did not run; no claim of lint pass.
+17/17 native JVM tests passed (9 model, 5 exact published-web geometry fixtures, 3 snapshot decode). Existing full website disposable regression suite passed (migration, relationship validation, parent/grandparent/partner/co-parent, RLS, rollback, history, duplicate review, milestones, native-DOM smoke).
+Signed candidate SHA256 52b1ddb04a26d37aed749f0b80c5f06a91e3ff82e724ee4ff62b9d12ddf354d8, 676320 bytes. Signature schemes v2/v3 verified, SHA256 signer cert 7a9eb9b2979f5f5fcae7fe2a9af24a56d50cdc03ec4505327a7e980867e3a102, RSA 3072. ZIP alignment verified. QA certificate only; no Play Store claim.
+No device/emulator was available. Real login, portrait fetch, gestures, editing and visual comparison still need device verification. The offline sample is fictional and does not connect to the backend. Existing site is unchanged. See README for missing feature parity.
