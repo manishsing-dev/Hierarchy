@@ -256,36 +256,98 @@ function linkRelative(p,label,name,includePartner){
  if(role)next.role=role[0].toUpperCase()+role.slice(1);
  return id;
 }
+function canLinkExisting(p,label,q,includePartner=false){
+ if(!p||!q||p.id===q.id||!choicesFor(p).includes(label))return false;
+ const [type,terms]=connections[label];
+ if(kinTerm(q,'m','f',terms)!==terms)return false;
+ if(type==='partner')return q.gen===p.gen&&!get(q.spouse)&&
+  !ancestorsOf(p.id).has(q.id)&&!ancestorsOf(q.id).has(p.id)&&
+  !sibling(p).some(s=>s.id===q.id);
+ const parent=type==='parent'?q:p,child=type==='parent'?p:q;
+ if(parent.gen>=child.gen||ancestorsOf(parent.id).has(child.id))return false;
+ const ids=new Set(child.parents||[]);
+ if(ids.has(parent.id))return false;
+ ids.add(parent.id);
+ if(type==='child'&&includePartner&&get(p.spouse)){
+  const other=get(p.spouse);
+  if(other.id===child.id||other.gen>=child.gen||ancestorsOf(other.id).has(child.id))return false;
+  ids.add(other.id);
+ }
+ return ids.size<=2;
+}
+function linkExisting(p,label,q,includePartner){
+ if(!canLinkExisting(p,label,q,includePartner))return;
+ const [type,terms]=connections[label];
+ if(type==='partner'){p.spouse=q.id;q.spouse=p.id;members.splice(members.indexOf(q),1);members.splice(members.indexOf(p)+1,0,q)}
+ else{
+  const parent=type==='parent'?q:p,child=type==='parent'?p:q;
+  child.parents=[...new Set([...(child.parents||[]),parent.id,...(type==='child'&&includePartner&&get(p.spouse)?[p.spouse]:[])])];
+ }
+ if(!kinTerm(q,'m','f',''))q.terms=terms;
+ const root=members.find(m=>m.role==='You');
+ if(root&&(!q.role||q.role==='Family member')){
+  const relation=kinship(root.id,q.id);
+  if(relation)q.role=relation[0].toUpperCase()+relation.slice(1);
+ }
+ return q.id;
+}
 function quickConnect(id){
  const p=get(id),partner=get(p.spouse),options=choicesFor(p);
- openModal('Add connection','<form id="quickForm"><p>Who would you like to add for <strong>'+esc(p.name)+'</strong>?</p>'+
+ openModal('Add connection','<form id="quickForm"><p>Who would you like to connect to <strong>'+esc(p.name)+'</strong>?</p>'+
  '<div class="quick-grid">'+options.map(label=>'<button type="button" aria-pressed="false">'+label+'</button>').join('')+'</div>'+
  (options.length?'':'<p>No more direct connections available for this card.</p>')+
- '<section id="quickFields" hidden><div class="form-field"><label for="quickName">Full name</label><input id="quickName" required maxlength="80" autocomplete="off"></div>'+
+ '<section id="quickFields" hidden><div class="quick-mode" role="group" aria-label="Choose member source"><button type="button" id="newConnect" aria-pressed="true">New member</button><button type="button" id="existingConnect" aria-pressed="false">Existing member</button></div>'+
+ '<div class="form-field" id="quickNew"><label for="quickName">Full name</label><input id="quickName" required maxlength="80" autocomplete="off"></div>'+
+ '<div id="quickExisting" hidden><div class="form-field"><label for="quickSearch">Find family member</label><input id="quickSearch" type="search" placeholder="Search name or role" autocomplete="off"></div>'+
+ '<div class="quick-results" role="group" aria-label="Matching members" id="quickResults"></div><p class="modal-note" id="quickHint"></p></div>'+
  '<label id="coParent" hidden><input type="checkbox" id="includePartner"> Also link '+esc(partner?.name)+' as a parent</label>'+
  '<button class="primary" id="quickSave" type="submit"></button></section>'+
  '<button type="button" id="advancedAdd">Open full member form</button></form>','connect');
  document.querySelector('.modal-card').scrollTop=0;
- let label;
+ let label,existing=false,chosen=null;
  const buttons=$('quickForm').querySelectorAll('.quick-grid button');
+ function updateResults(){
+  if(!existing||!label)return;
+  const eligible=members.filter(q=>canLinkExisting(p,label,q,$('includePartner').checked));
+  if(!eligible.some(q=>q.id===chosen))chosen=null;
+  const query=$('quickSearch').value.trim().toLowerCase();
+  const results=eligible.filter(q=>(q.name+' '+(q.role||'')).toLowerCase().includes(query));
+  $('quickResults').innerHTML=results.map(q=>'<button type="button" data-link-existing="'+esc(q.id)+'" aria-pressed="'+(q.id===chosen)+'">'+avatar(q)+'<span><strong>'+esc(q.name)+'</strong><small>'+esc(q.role||'Family member')+' · Gen '+(q.gen+1)+'</small></span></button>').join('');
+  $('quickHint').textContent=!eligible.length?'No eligible members. Existing links, family generation and parent or partner limits are checked.':!results.length?'No matching names. Try another search.':chosen?'Selected: '+get(chosen).name:eligible.length+' eligible '+(eligible.length===1?'member':'members');
+  $('quickResults').querySelectorAll('button').forEach(b=>b.onclick=()=>{chosen=b.dataset.linkExisting;updateResults()});
+  $('quickSave').disabled=!chosen;
+ }
+ function setMode(value){
+  existing=value;
+  $('newConnect').setAttribute('aria-pressed',String(!existing));
+  $('existingConnect').setAttribute('aria-pressed',String(existing));
+  $('quickNew').hidden=existing;$('quickName').required=!existing;
+  $('quickExisting').hidden=!existing;
+  $('quickSave').textContent=(existing?'Connect ':'Add ')+label.toLowerCase();
+  $('quickSave').disabled=existing&&!chosen;
+  if(existing)updateResults();
+ }
  buttons.forEach(button=>button.onclick=()=>{
-  label=button.textContent;
+  label=button.textContent;chosen=null;
   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
   $('quickFields').hidden=false;
   $('coParent').hidden=!partner||connections[label][0]!=='child';
-  $('quickSave').textContent='Add '+label.toLowerCase();
-  $('quickName').focus();
+  if($('coParent').hidden)$('includePartner').checked=false;
+  setMode(existing);
  });
+ $('newConnect').onclick=()=>setMode(false);
+ $('existingConnect').onclick=()=>{setMode(true);$('quickSearch').focus()};
+ $('quickSearch').oninput=updateResults;$('includePartner').onchange=updateResults;
  $('advancedAdd').onclick=()=>editMember();
  $('quickForm').onsubmit=e=>{
   e.preventDefault();
   const previous=structuredClone(members);
-  const added=linkRelative(p,label,$('quickName').value,$('includePartner').checked);
-  if(!added)return toast('Please enter a name.');
+  const added=existing?linkExisting(p,label,get(chosen),$('includePartner').checked):linkRelative(p,label,$('quickName').value,$('includePartner').checked);
+  if(!added)return toast(existing?'Choose an eligible family member.':'Please enter a name.');
   if(!save()){members=previous;quickConnect(id);return}
   selected=added;profileTab='Details';closeModal();
   if(view!=='tree')setView('tree',false);
-  refresh();toast(label+' added for '+p.name);
+  refresh();toast(existing?get(added).name+' connected as '+label.toLowerCase()+' of '+p.name:label+' added for '+p.name);
  };
 }
 function editMember(id){let p=get(id)||{name:'',role:'',gen:Math.max(0,...gens()),birth:'',death:'',parents:[]};let opts=(value,filter)=>'<option value="">None</option>'+members.filter(filter).map(q=>'<option value="'+esc(q.id)+'" '+(q.id===value?'selected':'')+'>'+esc(q.name)+'</option>').join('');openModal(id?'Edit family member':'Add family member','<form id="memberForm"><div class="form-grid"><div class="form-field wide"><label for="name">Full name</label><input id="name" required maxlength="80" value="'+esc(p.name)+'"></div><div class="form-field"><label for="role">Relationship / role</label><input id="role" maxlength="40" placeholder="e.g. Mother" value="'+esc(p.role)+'"></div><div class="form-field"><label for="gen">Generation</label><input type="number" id="gen" min="1" max="20" value="'+(p.gen+1)+'" required></div><div class="form-field"><label for="birth">Birth year</label><input id="birth" type="number" min="1000" max="2100" value="'+esc(p.birth)+'"></div><div class="form-field"><label for="death">Death year (optional)</label><input id="death" type="number" min="1000" max="2100" value="'+esc(p.death)+'"></div><div class="form-field"><label for="terms">Family terms</label><select id="terms">'+[['','From role'],['m','Uncle, father, son'],['f','Aunt, mother, daughter'],['n','Neutral']].map(([k,v])=>'<option value="'+k+'" '+(p.terms===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="form-field"><label for="parent1">Parent 1</label><select id="parent1">'+opts(p.parents?.[0],q=>q.id!==id)+'</select></div><div class="form-field"><label for="parent2">Parent 2</label><select id="parent2">'+opts(p.parents?.[1],q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="partner">Partner</label><select id="partner">'+opts(p.spouse,q=>q.id!==id)+'</select></div><div class="form-field wide"><label for="location">Location</label><input id="location" maxlength="100" value="'+esc(p.location)+'" placeholder="City, country"></div><div class="form-field wide"><label for="bio">About</label><textarea id="bio" rows="3" maxlength="500" placeholder="A little about this person">'+esc(p.bio)+'</textarea></div><div class="form-field wide"><label for="photo">Portrait (optional)</label><input id="photo" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><span class="modal-note">Stored on this browser. Up to 700 KB per image.</span></div></div><div class="form-actions">'+(id?'<button type="button" class="subtle-btn danger" id="deleteMember">Delete</button>':'')+'<button type="button" class="subtle-btn" id="cancelEdit">Cancel</button><button class="primary" type="submit">Save member</button></div></form>','edit');$('cancelEdit').onclick=closeModal;if(id)$('deleteMember').onclick=()=>{if(members.length===1){toast('Keep at least one member in the tree.');return}if(!confirm('Delete '+p.name+' and their connections from this tree?'))return;members=members.filter(q=>q.id!==id).map(q=>({...q,parents:(q.parents||[]).filter(x=>x!==id),spouse:q.spouse===id?undefined:q.spouse}));if(selected===id)selected=members[0].id;save();closeModal();refresh();toast('Member removed')};$('memberForm').onsubmit=async e=>{e.preventDefault();let gen=+$('gen').value-1,pa=[...new Set([$('parent1').value,$('parent2').value].filter(Boolean))],sp=$('partner').value,birth=$('birth').value,death=$('death').value;let name=$('name').value.trim();if(!name)return toast('Please enter a name.');if(pa.some(x=>get(x).gen>=gen))return toast('Parents must be in an earlier generation.');if(id&&members.some(q=>(q.parents||[]).includes(id)&&q.gen<=gen))return toast('A child must be in a later generation.');if(sp&&get(sp).gen!==gen)return toast('Partners must share a generation.');if(sp&&get(sp).spouse&&get(sp).spouse!==id)return toast('That member already has a partner.');if(birth&&death&&+death<+birth)return toast('Death year cannot be before birth year.');let photo=p.photo,file=$('photo').files[0];if(file){if(file.size>700*1024)return toast('Please select a portrait under 700 KB.');if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type))return toast('Please select a PNG, JPEG, WebP or GIF.');photo=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)}).catch(()=>null);if(!photo)return toast('Could not read the image.')}let newId=id||crypto.randomUUID(),next={...p,id:newId,name,terms:$('terms').value,role:$('role').value.trim()||'Family member',gen,birth,death,parents:pa,spouse:sp||undefined,location:$('location').value.trim(),bio:$('bio').value.trim(),photo};members.forEach(q=>{if(q.spouse===newId&&q.id!==sp)delete q.spouse;if(q.id===sp)q.spouse=newId});if(id)members=members.map(q=>q.id===id?next:q);else members.push(next);selected=newId;save();closeModal();refresh();toast('Family member saved')}}
