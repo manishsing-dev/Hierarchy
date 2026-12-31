@@ -24,21 +24,23 @@ function choosePath(){
  const a=route[0]?.id||selected;
  const b=route.at(-1)?.id||pathBetween(a,null)?.at(-1)?.id||a;
  function field(label,id,value){return '<div class="form-field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+members.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===value?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>'}
- openModal('Trace a connection','<div class="pathFields">'+field('From','fromPerson',a)+field('To','toPerson',b)+'</div><div id="pathPreview" aria-live="polite"></div><button class="primary" id="traceNow">Show on tree</button>','path');
+ openModal('Trace a connection','<div class="pathFields">'+field('From','fromPerson',a)+field('To','toPerson',b)+'</div><div id="pathPreview" aria-live="polite"></div><button class="primary" id="traceNow">Animate path</button>','path');
  let result;
  function preview(){
   result=pathBetween($('fromPerson').value,$('toPerson').value);
   $('traceNow').disabled=result.length<2;
-  $('pathPreview').innerHTML=result.length<2?'<p class="modal-note">'+(result.length?'Choose two different people.':'No recorded connection yet. Add a parent or partner in Edit profile.')+'</p>':result.map(({id,via})=>'<div class="hop">'+avatar(get(id))+'<strong>'+esc(get(id).name)+'</strong><small>'+via+'</small></div>').join('');
+  $('pathPreview').innerHTML=result.length<2?'<p class="modal-note">'+(result.length?'Choose two different people.':'No recorded connection yet. Add a parent or partner in Edit profile.')+'</p>':'<div class="kinTitle">'+esc(describePath(result))+'</div>'+result.map(({id,via})=>'<div class="hop">'+avatar(get(id))+'<strong>'+esc(get(id).name)+'</strong><small>'+via+'</small></div>').join('');
  }
  $('fromPerson').onchange=$('toPerson').onchange=preview;preview();
- $('traceNow').onclick=()=>{closeModal();route=result;step=0;showStep(true)};
+ $('traceNow').onclick=()=>{closeModal();route=result;step=0;showStep(true);replayTrace()};
 }
 function showStep(overview=false){
  const current=route[step];if(!current)return;
  selected=current.id;profileTab='Details';
  $('trip').hidden=false;$('pickerOpen').hidden=true;
  $('trip').innerHTML='<button id="backHop" aria-label="Previous relative" '+(step===0?'disabled':'')+'>‹</button><button id="overview" title="Fit connection">'+avatar(get(selected))+'<span><small>'+ (step+1)+' / '+route.length+' · '+current.via+'</small><strong>'+esc(get(selected).name)+'</strong></span></button><button id="nextHop" aria-label="Next relative" '+(step===route.length-1?'disabled':'')+'>›</button><button id="endTrip" aria-label="Exit path">×</button>';
+ $('trip').insertAdjacentHTML('afterbegin','<div class="kinTitle">'+esc(describePath(route))+'</div><button id="playTrace" title="Replay path" aria-label="Replay path">↻</button>');
+ $('playTrace').onclick=()=>{step=0;showStep(true);replayTrace()};
  $('backHop').onclick=()=>{step--;showStep()};$('nextHop').onclick=()=>{step++;showStep()};$('overview').onclick=()=>showStep(true);$('endTrip').onclick=()=>endPath(true);
  for(const el of document.querySelectorAll('.node')){
   const id=el.dataset.node;
@@ -54,7 +56,7 @@ function showStep(overview=false){
 }
 function endPath(reset=false){
  if(!route.length)return;
- route=[];$('trip').hidden=true;$('pickerOpen').hidden=false;
+ document.querySelectorAll('.energized').forEach(el=>el.classList.remove('energized'));litMember=null;route=[];$('trip').hidden=true;$('pickerOpen').hidden=false;
  document.querySelectorAll('.dimmed').forEach(el=>el.classList.remove('dimmed'));
  prepareConnections();updateTransform();if(reset)initialFit();
 }
@@ -70,3 +72,91 @@ function immersive(enable){
 }
 expandControl.onclick=()=>immersive(!document.body.classList.contains('immersive'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('immersive')&&$('modal').hidden&&$('picker').hidden)immersive(false)});
+
+// Family terms describe the destination relative to the starting member.
+function kinTerm(person,male,female,neutral){
+ let form=person.terms;
+ if(!form){
+  const role=String(person.role||'').toLowerCase().trim();
+  if(/\b(father|grandfather|brother|son|uncle|nephew|husband|grandson)\b/.test(role))form='m';
+  if(/\b(mother|grandmother|sister|daughter|aunt|niece|wife|granddaughter)\b/.test(role))form='f';
+ }
+ return form==='m'?male:form==='f'?female:neutral;
+}
+function ancestorsOf(id){
+ const distances=new Map([[id,0]]);
+ for(const [child,d] of distances)for(const parent of get(child)?.parents||[]){
+  if(get(parent)&&!distances.has(parent))distances.set(parent,d+1);
+ }
+ return distances;
+}
+function kinship(a,b){
+ const target=get(b),term=(...args)=>kinTerm(target,...args);
+ if(a===b)return 'self';
+ if(get(a).spouse===b||target.spouse===a)return term('husband','wife','partner');
+ const up=ancestorsOf(a),down=ancestorsOf(b);
+ const shared=[...up.keys()].filter(k=>down.has(k)).sort((x,y)=>up.get(x)+down.get(x)-up.get(y)-down.get(y))[0];
+ if(shared===undefined)return null;
+ const u=up.get(shared),d=down.get(shared),great=n=>'great-'.repeat(Math.max(0,n));
+ if(!d)return u===1?term('father','mother','parent'):great(u-2)+term('grandfather','grandmother','grandparent');
+ if(!u)return d===1?term('son','daughter','child'):great(d-2)+term('grandson','granddaughter','grandchild');
+ if(u===1&&d===1){
+  const ps=parents(get(a)),qs=parents(target);
+  const half=ps.length===2&&qs.length===2&&ps.filter(p=>qs.includes(p)).length===1;
+  return (half?'half-':'')+term('brother','sister','sibling');
+ }
+ if(d===1)return term(great(u-2)+'uncle',great(u-2)+'aunt',u===2?'parent’s sibling':great(u-3)+'grandparent’s sibling');
+ if(u===1)return term(great(d-2)+'nephew',great(d-2)+'niece',d===2?'sibling’s child':'sibling’s '+great(d-3)+'grandchild');
+ const degree=Math.min(u,d)-1,removed=Math.abs(u-d);
+ const ord=['','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth'][degree]||degree+'th';
+ return ord+' cousin'+(removed?', '+(['','once','twice'][removed]||removed+' times')+' removed':'');
+}
+function describePath(path){
+ const a=path[0].id,b=path.at(-1).id;
+ let relation=kinship(a,b);
+ if(!relation){
+  const chain=[];
+  for(let i=0;i<path.length-1;){
+   let j=i+1;
+   if(path[j].via!=='Partner')while(j+1<path.length&&path[j+1].via!=='Partner'&&kinship(path[i].id,path[j+1].id))j++;
+   chain.push(kinship(path[i].id,path[j].id)||path[j].via.toLowerCase());i=j;
+  }
+  relation=chain.join('’s ');
+ }
+ return get(b).name+' is '+get(a).name+'’s '+relation+'.';
+}
+let flowStart=0,litMember=null;
+function replayTrace(){
+ flowStart=performance.now()+520;
+ litMember=null;
+ document.querySelectorAll('.energized').forEach(el=>el.classList.remove('energized'));
+ wakeFlow();
+}
+function animateTrace(ctx,now){
+ if(route.length<2||reduceMotion.matches||!cords.length)return;
+ const elapsed=Math.max(0,now-flowStart),duration=1450;
+ const clock=elapsed%(cords.length*duration+1350),index=Math.min(cords.length-1,Math.floor(clock/duration));
+ const t=Math.min(1,Math.max(0,(clock-index*duration-180)/1100));
+ const id=route[index+(t>=.94?1:0)].id;
+ if(id!==litMember){
+  litMember=id;
+  for(const el of document.querySelectorAll('.node'))el.classList.toggle('energized',el.dataset.node===id);
+ }
+ const c=cords[index];
+ if(!c||t<=0||t>=1)return;
+ const head=t*c.length,tail=Math.min(105,c.length*.65);
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ const points=c.samples;
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],x=(head-a.d)/tail;
+  if(x<0||x>1)continue;
+  const f=Math.pow(1-x,1.6);
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+  ctx.strokeStyle='rgba(255,255,255,'+(.84*f)+')';ctx.lineWidth=3+6*f;ctx.stroke();
+ }
+ const j=Math.max(1,points.findIndex(p=>p.d>=head)),a=points[j-1],b=points[j],f=(head-a.d)/Math.max(.001,b.d-a.d);
+ const x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f;
+ const glow=ctx.createRadialGradient(x,y,0,x,y,22);
+ glow.addColorStop(0,'#ffffff');glow.addColorStop(.2,'#fffdf2e0');glow.addColorStop(.55,'#bffbff57');glow.addColorStop(1,'#a8dfff00');
+ ctx.fillStyle=glow;ctx.fillRect(x-22,y-22,44,44);ctx.restore();
+}
