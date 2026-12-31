@@ -20,11 +20,31 @@ function pathBetween(a,b){
 function routeEdge(a,b){
  return route.some((q,i)=>i&&((q.id===a&&route[i-1].id===b)||(q.id===b&&route[i-1].id===a)));
 }
+const traceRates=[0.5,0.75,1,1.25,1.5,2];
+const rateKey='tiwari.trace.speed';
+let traceSpeed=1;
+try{const saved=Number(localStorage.getItem(rateKey));if(traceRates.includes(saved))traceSpeed=saved}catch{}
+function speedControls(){
+ return '<div class="speedRow" role="group" aria-label="Trace speed">'+traceRates.map(rate=>'<button type="button" data-rate="'+rate+'" aria-label="Trace speed '+rate+' times" aria-pressed="'+(rate===traceSpeed)+'">'+rate+'×</button>').join('')+'</div>';
+}
+function changeRate(rate){
+ if(!traceRates.includes(rate))return;
+ traceSpeed=rate;
+ try{localStorage.setItem(rateKey,String(rate))}catch{}
+ for(const btn of document.querySelectorAll('[data-rate]'))btn.setAttribute('aria-pressed',String(Number(btn.dataset.rate)===rate));
+}
+function advanceTrace(delta,rate){
+ return Math.min(64,Math.max(0,delta))*rate;
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-rate]');
+ if(button)changeRate(Number(button.dataset.rate));
+});
 function choosePath(){
  const a=route[0]?.id||selected;
  const b=route.at(-1)?.id||pathBetween(a,null)?.at(-1)?.id||a;
  function field(label,id,value){return '<div class="form-field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+members.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===value?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>'}
- openModal('Trace a connection','<div class="pathFields">'+field('From','fromPerson',a)+field('To','toPerson',b)+'</div><div id="pathPreview" aria-live="polite"></div><button class="primary" id="traceNow">Animate path</button>','path');
+ openModal('Trace a connection','<div class="pathFields">'+field('From','fromPerson',a)+field('To','toPerson',b)+'</div><div id="pathPreview" aria-live="polite"></div>'+ (reduceMotion.matches?'':'<div class="speedLabel">Trace speed</div>'+speedControls())+'<button class="primary" id="traceNow">'+(reduceMotion.matches?'Show path':'Animate path')+'</button>','path');
  let result;
  function preview(){
   result=pathBetween($('fromPerson').value,$('toPerson').value);
@@ -40,6 +60,10 @@ function showStep(overview=false,automatic=false){
  selected=current.id;profileTab='Details';
  const headline=step?describePath(route.slice(0,step+1)):'Starting with '+get(current.id).name;
  const via=step?(kinship(route[step-1].id,current.id)||current.via)+' of '+get(route[step-1].id).name:'Start';
+ if(!$('liveSpeed')){
+   const panel=document.createElement('div');panel.id='liveSpeed';panel.innerHTML=speedControls();$('trip').before(panel);
+ }
+ $('liveSpeed').hidden=reduceMotion.matches;
  $('trip').hidden=false;$('pickerOpen').hidden=true;
  $('trip').innerHTML='<button id="backHop" aria-label="Previous relative" '+(step===0?'disabled':'')+'>‹</button><button id="overview" title="Fit connection">'+avatar(get(selected))+'<span><small>'+ (step+1)+' / '+route.length+' · '+esc(via)+'</small><strong>'+esc(get(selected).name)+'</strong></span></button><button id="nextHop" aria-label="Next relative" '+(step===route.length-1?'disabled':'')+'>›</button><button id="endTrip" aria-label="Exit path">×</button>';
  $('trip').insertAdjacentHTML('afterbegin','<div class="kinTitle">'+esc(headline)+'</div><button id="playTrace" title="Replay path" aria-label="Replay path">↻</button>');
@@ -64,7 +88,7 @@ function showStep(overview=false,automatic=false){
 }
 function endPath(reset=false){
  if(!route.length)return;
- document.querySelectorAll('.energized').forEach(el=>el.classList.remove('energized'));stopTour();route=[];$('trip').hidden=true;$('pickerOpen').hidden=false;
+ document.querySelectorAll('.energized').forEach(el=>el.classList.remove('energized'));stopTour();$('liveSpeed')?.remove();route=[];$('trip').hidden=true;$('pickerOpen').hidden=false;
  document.querySelectorAll('.dimmed').forEach(el=>el.classList.remove('dimmed'));
  prepareConnections();updateTransform();if(reset)initialFit();
 }
@@ -135,7 +159,7 @@ function describePath(path){
 }
 let tourFrame=0,flight=null,paused=false,elapsed=0,previousTime=0;
 const lead=900,rest=1350,travel=1850,period=rest+travel;
-const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
+const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*x*(10+x*(-15+6*x))};
 const lerp=(a,b,t)=>a+(b-a)*t;
 function frameFor(points,limit){
  const v=$('viewport');
@@ -163,7 +187,7 @@ function tourPose(ms,initial,points,wide){
  // Move from the card center to the ribbon, then settle on the next portrait.
  const posX=pos.x+(a.x-c.a.x)*(1-t)+(b.x-c.b.x)*t;
  const posY=pos.y+(a.y-c.a.y)*(1-t)+(b.y-c.b.y)*t;
- const s=lerp(a.s,b.s,t)*(1-.30*Math.sin(Math.PI*t)**2);
+ const s=lerp(a.s,b.s,t)*(1-.23*Math.sin(Math.PI*t)**2);
  return {step:t>=.96?i+1:i,pose:{x:posX,y:posY,s},pulse:{index:i,t}};
 }
 function setTransport(){
@@ -179,13 +203,13 @@ function pauseTour(){
  if(!tourFrame)return;
  cancelAnimationFrame(tourFrame);tourFrame=0;paused=true;setTransport();
 }
-let origin;
+let origin,tourGeometry;
 function replayTrace(){
  stopTour();cancelCamera();
  if(reduceMotion.matches){step=0;showStep(true);return}
  const v=$('viewport');
  origin={x:(v.clientWidth/2-tx)/scale,y:((v.clientHeight-20)/2-ty)/scale,s:scale};
- elapsed=0;resumeTour();
+ elapsed=0;tourGeometry=null;resumeTour();
 }
 function resumeTour(){
  paused=false;previousTime=performance.now();tourFrame=requestAnimationFrame(follow);setTransport();
@@ -193,13 +217,21 @@ function resumeTour(){
 function follow(now){
  if(!route.length||view!=='tree'||reduceMotion.matches){stopTour();return}
  if(document.hidden||!$('modal').hidden||!$('picker').hidden){previousTime=now;tourFrame=requestAnimationFrame(follow);return}
- elapsed+=Math.max(0,Math.min(80,now-previousTime));previousTime=now;
- const v=$('viewport'),all=route.map(q=>positions[q.id]);
- const state=tourPose(elapsed,origin,all.map(p=>frameFor([p],1.48)),frameFor(all,1.08));
- if(state.step!==step){step=state.step;showStep(false,true)}
+ elapsed+=advanceTrace(now-previousTime,traceSpeed);previousTime=now;
+ const v=$('viewport'),w=v.clientWidth,h=v.clientHeight;
+ if(!tourGeometry||tourGeometry.w!==w||tourGeometry.h!==h){
+  const all=route.map(q=>positions[q.id]);
+  tourGeometry={w,h,points:all.map(p=>frameFor([p],1.48)),wide:frameFor(all,1.08)};
+ }
+ const state=tourPose(elapsed,origin,tourGeometry.points,tourGeometry.wide);
+ const arrived=state.step!==step;
+ if(arrived){step=state.step;showStep(false,true)}
+ const needsPaint=flight||state.pulse||arrived;
  flight=state.pulse||null;
- scale=state.pose.s;tx=v.clientWidth/2-state.pose.x*scale;ty=(v.clientHeight-20)/2-state.pose.y*scale;
- updateTransform();
+ const x=w/2-state.pose.x*state.pose.s,y=(h-20)/2-state.pose.y*state.pose.s;
+ if(needsPaint||x!==tx||y!==ty||state.pose.s!==scale){
+   scale=state.pose.s;tx=x;ty=y;updateTransform(true);
+ }
  if(state.done){stopTour();return}
  tourFrame=requestAnimationFrame(follow);
 }
