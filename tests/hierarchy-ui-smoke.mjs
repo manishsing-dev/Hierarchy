@@ -228,6 +228,7 @@ assert(byId('familyDrawer').hidden);assert(!byId('main').hasAttribute('inert'));
 assert(!d.querySelector('.node[data-node="mg"]'));assert.equal(execute("JSON.stringify(members)"),parentViewBefore);
 byId('familyModeDrawer').click();d.querySelector('.node[data-node="mother"] [data-family-kind="parents"]').click();
 byId('familyDrawerFull').click();assert(byId('familyDrawer').hidden);assert(d.querySelector('.node[data-node="mg"]'));byId('familyReturn').click();assert(!d.querySelector('.node[data-node="mg"]'));
+assert(!byId('familyForward').disabled);byId('familyForward').click();assert(d.querySelector('.node[data-node="mg"]'));byId('familyReturn').click();assert(!d.querySelector('.node[data-node="mg"]'));
 w.matchMedia=q=>({matches:q.includes('max-width'),addEventListener(){},removeEventListener(){}});
 d.querySelector('.node[data-node="mother"] [data-family-kind="parents"]').click();
 assert(byId('familyDrawer').hidden,'mobile opens full canvas, never a narrow drawer');assert(d.querySelector('.node[data-node="mg"]'));

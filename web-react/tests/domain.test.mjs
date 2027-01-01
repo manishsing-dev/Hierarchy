@@ -109,3 +109,11 @@ test('order-independent protected core and explicit paternal lineage match the l
   assert(!main.visible.has('mg-a'));
  }
 });
+
+test('legacy and React agree when opposing partner links overlap a saved primary household',()=>{
+ const p=(id,parents=[],spouse=null,gen=0)=>({id,parents,spouse,gen});
+ const members=[p('g',[],'gm'),p('gm',[],'g'),p('mg',[],'mgm'),p('mgm',[],'mg'),p('f',['g','gm'],'m',1),p('m',['mg','mgm'],'f',1),p('a',['g','gm'],'h',1),p('h',[],'a',1),p('s',['f','m'],null,2),p('c',['a','h'],null,2)];
+ const scope={roots:['f','m'],main:true},links=['a','partner:f:m','partner:m:f'];
+ const a=describe(members,scope,links),b=legacy.describe(members,scope,links);
+ assert.deepEqual([...a.visible].sort(),['f','m','s']);assert.deepEqual([...a.visible],[...b.visible]);
+});

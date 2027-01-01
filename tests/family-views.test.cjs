@@ -195,3 +195,23 @@ test('patrilineal partner recommendation uses recorded terms and descent only, n
  const unknown=data.map(p=>p.id==='husband'?{...p,terms:''}:p);assert.equal(recommendPartnerLink(unknown,'sister',home,[]),null);
  assert(describe(data,home,[]).visible.has('sister'),'recommendation does not itself hide records');
 });
+
+test('reversed spouse shortcuts and an aunt parent shortcut cannot empty or replace a saved household',()=>{
+ const {mainLineageForMember,recommendPartnerLink}=require('../dist/family-views.js');
+ const people=[...fixture.map(p=>({...p,gen:p.parents.length?1:0})),
+  {...person('paternal-aunt',['PG1','PG2'],'aunt-husband'),gen:1,terms:'f'},
+  {...person('aunt-husband',[],'paternal-aunt'),gen:1,terms:'m'},
+  {...person('aunt-child',['paternal-aunt','aunt-husband']),gen:2}];
+ const old=['paternal-aunt','partner:father:mother','partner:mother:father'];
+ const main=describe(people,{roots:['father','mother'],main:true},old);
+ for(const id of ['father','mother','self'])assert(main.visible.has(id),id);
+ assert(!main.visible.has('aunt-child'));
+ const choice=mainLineageForMember(people,'father'),scope={roots:choice.roots,main:true};
+ const link=recommendPartnerLink(people,'paternal-aunt',scope,old);assert(link);
+ const keys=[...old,link.key],home=describe(people,scope,keys,choice.anchors,choice.lineage);
+ for(const id of ['PG1','PG2','father','mother','self','paternal-aunt','aunt-husband'])assert(home.visible.has(id),id);
+ assert(!home.visible.has('aunt-child'));
+ const other=describe(people,link.scope,keys,choice.anchors,choice.lineage);
+ for(const id of ['paternal-aunt','aunt-husband','aunt-child'])assert(other.visible.has(id),id);
+ assert(!other.visible.has('self'));
+});

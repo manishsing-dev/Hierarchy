@@ -77,9 +77,12 @@
   const primary=mainLineageForGraph(graph,lineage);
   // An explicit primary lineage keeps its own ancestors AND descendants.
   // Ambiguous older shortcuts are navigation-only until a household is chosen.
-  return regions.filter(r=>r.link.kind!=='parents'||(!choice.ambiguous
-   &&!choice.anchors.some(id=>r.exclusive.has(id))
-   &&!(primary&&(r.link.bridge===primary.lineage||primary.roots.some(id=>r.exclusive.has(id))))));
+  const protectedIds=[...choice.anchors,...(primary?.roots||[])];
+  // A reversed partner shortcut must never consume the selected main household.
+  return regions.filter(r=>!protectedIds.some(id=>r.exclusive.has(id))
+   &&!(r.link.kind==='partner'&&protectedIds.includes(r.link.bridge)&&protectedIds.includes(r.link.partner))
+   &&(r.link.kind!=='parents'||(!choice.ambiguous
+   &&!(primary&&r.link.bridge===primary.lineage))));
  }
  function isBoundaryLink(members,key,ids,anchors=[],lineage=null){
   return separatedRegions(index(members),ids,anchors,lineage).some(r=>r.link.key===key);
@@ -106,14 +109,24 @@
   }
   return roots.filter(id=>!regions.some(r=>r.exclusive.has(id)));
  }
+ function mainCompatibleRegions(graph,regions,roots){
+  return regions.filter(r=>{
+   if(r.link.kind==='partner')return !roots.some(id=>r.exclusive.has(id))
+    &&!(roots.includes(r.link.bridge)&&roots.includes(r.link.partner));
+   const ancestors=new Set(existing(graph.byId.get(r.link.bridge)?.parents,graph));
+   for(const id of ancestors)for(const p of existing(graph.byId.get(id)?.parents,graph))ancestors.add(p);
+   // A sibling's parent shortcut cannot take over a different selected household.
+   return !roots.some(id=>r.exclusive.has(id)&&!ancestors.has(id));
+  });
+ }
  function repairMainRoots(members,ids,linkedIds=[],anchors=[],lineage=null){
-  const graph=index(members),core=coreAnchors(graph,linkedIds,anchors),eligible=separatedRegions(graph,linkedIds,anchors,lineage);
+  const graph=index(members),core=coreAnchors(graph,linkedIds,anchors),eligible=mainCompatibleRegions(graph,separatedRegions(graph,linkedIds,anchors,lineage),existing(ids,graph));
   const invalid=rawRegions(graph,linkedIds).filter(r=>!eligible.some(e=>e.link.key===r.link.key));
   let roots=existing(ids,graph);
   const chosen=mainLineageForGraph(graph,lineage);if(chosen)roots=chosen.roots;
   // Repair a previous home that was accidentally replaced by a descendant
   // and their spouse when its parental branch was erroneously separated.
-  if(!chosen&&core.length&&invalid.some(r=>roots.includes(r.link.bridge)||roots.includes(graph.byId.get(r.link.bridge)?.spouse))
+  if(!chosen&&core.length&&invalid.some(r=>r.link.kind==='parents'&&(roots.includes(r.link.bridge)||roots.includes(graph.byId.get(r.link.bridge)?.spouse)))
       &&!core.every(id=>project(graph,{roots}).has(id)))roots=core;
   return repairedHomeRoots(graph,roots,eligible);
  }
@@ -139,8 +152,17 @@
  }
  function describe(members,scope,linkedIds=[],anchors=[],lineage=null){
   if(scope?.main){const repaired=repairMainRoots(members,scope.roots,linkedIds,anchors,lineage);if(repaired.length)scope={...scope,roots:repaired}}
-  const graph=index(members),regions=separatedRegions(graph,linkedIds,anchors,lineage),valid=!!scope&&existing(scope.roots,graph).length>0;
-  const visible=scopedVisible(graph,valid?scope:null,regions),portals=new Map();
+  const graph=index(members),baseRegions=separatedRegions(graph,linkedIds,anchors,lineage),regions=scope?.main?mainCompatibleRegions(graph,baseRegions,scope.roots):baseRegions,valid=!!scope&&existing(scope.roots,graph).length>0;
+  let visible=scopedVisible(graph,valid?scope:null,regions);
+  // Conflicting old shortcuts can overlap until no exclusive members remain.
+  // Keep a real, recorded starting person visible without mixing households.
+  const recovered=visible.size===0&&members.length>0;
+  if(recovered){
+   const fallbackIds=existing([...(valid?scope.roots:[]),...(valid?scope.include||[]:[]),...coreAnchors(graph,linkedIds,anchors),members[0].id],graph);
+   const id=fallbackIds[0],mate=graph.byId.get(id)?.spouse;
+   visible=new Set(existing([id,graph.byId.get(mate)?.spouse===id?mate:null],graph));
+  }
+  const portals=new Map();
   if(valid||regions.length){
    for(const id of visible){
     const person=graph.byId.get(id),parentIds=existing(person.parents,graph).filter(p=>!visible.has(p));
@@ -169,7 +191,7 @@
     if(entries.length)portals.set(id,entries);
    }
   }
-  return {valid,visible,portals,members:members.filter(p=>visible.has(p.id))};
+  return {valid,recovered,visible,portals,members:members.filter(p=>visible.has(p.id))};
  }
  // Suggest only when an explicitly identified self has one recorded father and
  // the father's oldest known ancestral household is unambiguous. Otherwise ask.

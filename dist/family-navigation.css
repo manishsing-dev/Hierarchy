@@ -19,3 +19,9 @@
 .lineage-choices{display:grid;gap:6px;margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px}
 .lineage-choices strong{color:var(--muted);font-size:12px}
 .lineage-choices .edit-btn{white-space:normal;overflow-wrap:anywhere;line-height:1.3;min-height:44px;height:auto}
+
+/* Two-way tree navigation remains usable on compact screens. */
+.family-view-strip{flex-wrap:wrap}
+.family-return:disabled,.family-action:disabled{opacity:.45;cursor:default}
+#familyViewStatus{flex:1 1 170px}
+@media(max-width:480px){#familyViewStatus{flex-basis:100%;padding-bottom:6px}.family-return{min-height:40px}}
