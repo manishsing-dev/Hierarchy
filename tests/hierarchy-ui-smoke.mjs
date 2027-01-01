@@ -20,6 +20,18 @@ assert.equal(d.getElementById('app').hidden,false);
 const execute=code=>vm.runInContext(code,ctx),byId=id=>d.getElementById(id);
 assert.equal(execute("familyHomeMode"),'suggested','known self/father offers main family on first load');
 assert.equal(d.querySelectorAll('.node').length,4,'default main branch is focused');
+const portraitCard=d.querySelector('#nodes .node[data-node="father"]');
+assert.equal(portraitCard.style.width,'276px');assert.equal(portraitCard.style.height,'416px');
+assert(portraitCard.querySelector('.node-photo-box .portrait-slot'));assert(!portraitCard.querySelector('.node-photo-box button,.node-photo-box .node-name,.node-photo-box .family-portals'));
+assert.equal(portraitCard.querySelector('.node-photo-box').textContent.trim(),'');
+assert(portraitCard.querySelector('.node-card-info .node-name'));
+assert(portraitCard.querySelector('.node-card-info [data-member-menu] svg'));
+assert(portraitCard.querySelector('.node-card-info [data-open-profile] svg'));
+assert.match(execute("cardMedia(get('father'))"),/<svg/);assert(!execute("cardMedia(get('father'))").includes('Fixture Father'));
+assert.match(execute("cardMedia({...get('father'),photoUrl:'https://example.invalid/portrait.jpg'})"),/background-image/);
+assert.equal(execute("positions.mother.x-positions.father.x-positions.father.w"),76);
+assert.equal(execute("positions.self.y-positions.father.y-positions.father.h"),336);
+
 execute("familyAll()");
 
 byId('treeTools').click();assert.equal(byId('treeTools').getAttribute('aria-expanded'),'true');assert(byId('treeToolMenu').classList.contains('popover-open'));
@@ -195,6 +207,9 @@ assert.equal(execute("familyHomeMode"),'suggested');
 assert(d.querySelector('.node[data-node="mother"].node-linked-family'));
 assert(!d.querySelector('.node[data-node="mg"]'));
 assert.match(d.querySelector('.node[data-node="mother"] .family-portal').textContent,/Parents’ family/);
+assert(d.querySelector('.node[data-node="mother"] .node-card-info .family-portals [data-family-kind="parents"] svg'));
+assert(!d.querySelector('.node[data-node="mother"] .node-photo-box .family-portal'));
+
 byId('familySetMain').click();
 assert.equal(execute("familyHomeMode"),'saved');assert.match(w.localStorage.getItem(execute("familyHomeKey")),/pg/);
 execute("familyAll()");assert.equal(d.querySelectorAll('.node').length,7);

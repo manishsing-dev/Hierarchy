@@ -247,16 +247,23 @@ function setFamilySidebar(open,focusInput=false){
 function familyPortalMarkup(id){
  const entries=familyProjection?.portals.get(id)||[];
  const saved=savedFamilyLinks.includes(id)&&savedFamilyLink(id)&&!(familyScope?.stopAt||[]).includes(id)&&!entries.some(p=>p.kind==='parents');
- const suggest=!savedFamilyLinks.includes(id)&&!!get(id)?.spouse&&(get(id)?.parents||[]).some(p=>familyProjection?.visible.has(p));
+ const suggest=!entries.some(p=>p.kind==='parents')&&!savedFamilyLinks.includes(id)&&!!get(id)?.spouse&&(get(id)?.parents||[]).some(p=>familyProjection?.visible.has(p));
  if(!entries.length&&!saved&&!suggest)return '';
- return '<div class="family-portals">'+(suggest?'<button type="button" class="family-portal family-separate-action" data-family-separate="'+esc(id)+'" aria-label="Separate parents’ family of '+esc(get(id)?.name)+'"><span class="family-portal-label">Separate family</span><strong class="family-portal-count">↗ Link</strong></button>':'')+(saved?'<button type="button" class="family-portal" data-family-saved="'+esc(id)+'"><span class="family-portal-label">Linked family</span><strong class="family-portal-count">↗ Open family</strong></button>':'')+entries.map(p=>'<button type="button" class="family-portal" data-family-bridge="'+esc(id)+'" data-family-kind="'+esc(p.kind)+'" title="'+esc((p.kind==='parents'?'Open parents’ family':'Open other descendants')+' · '+p.count+' more people')+'" aria-label="'+esc('Open '+(p.kind==='parents'?'parents’ family':'other descendants')+' of '+get(id)?.name+', '+p.count+' more people')+'"><span class="family-portal-label">'+(p.kind==='parents'?'Parents’ family':'Other family')+'</span><span class="family-portal-count"><span aria-hidden="true">'+(p.kind==='parents'?'↗':'↘')+'</span> '+p.count+' linked</span></button>').join('')+'</div>';
+ return '<div class="family-portals">'+(suggest?'<button type="button" class="family-portal family-separate-action" data-family-separate="'+esc(id)+'" aria-label="Separate parents’ family of '+esc(get(id)?.name)+'"><span class="family-portal-label">Separate family</span><strong class="family-portal-count">'+cardIcon('link')+' Link</strong></button>':'')+(saved?'<button type="button" class="family-portal" data-family-saved="'+esc(id)+'"><span class="family-portal-label">Linked family</span><strong class="family-portal-count">'+cardIcon('link')+' Open family</strong></button>':'')+entries.map(p=>'<button type="button" class="family-portal" data-family-bridge="'+esc(id)+'" data-family-kind="'+esc(p.kind)+'" title="'+esc((p.kind==='parents'?'Open parents’ family':'Open other descendants')+' · '+p.count+' more people')+'" aria-label="'+esc('Open '+(p.kind==='parents'?'parents’ family':'other descendants')+' of '+get(id)?.name+', '+p.count+' more people')+'"><span class="family-portal-label">'+(p.kind==='parents'?'Parents’ family':'Other family')+'</span><span class="family-portal-count">'+cardIcon('link')+' '+p.count+' linked</span></button>').join('')+'</div>';
 }
 
 function avatar(p,extra=''){let style='',initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
 function extractYear(v){const m=String(v||'').match(/\b(\d{4})\b/);return m?m[1]:String(v||'').trim()}
 function cardVariant(p){if(String(p.death||'').trim())return 'memorial';return p.terms==='m'?'male':p.terms==='f'?'female':'neutral'}
 function cardYears(p){const b=extractYear(p?.birth),d=extractYear(p?.death);if(b&&d)return b+'–'+d;if(b)return 'b. '+b;if(d)return 'd. '+d;return ''}
-function cardMedia(p){if(safePhotoUrl(p?.photoUrl))return '<div class="avatar card-photo" style="background-image:url('+esc(p.photoUrl)+')" aria-hidden="true"></div>';const c=autoColor(p?.id),initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';return '<div class="avatar card-photo avatar-monogram" style="--card-tint:'+esc(c)+'" aria-hidden="true">'+esc(initials)+'</div>'}
+function cardIcon(name){
+ const paths={person:'<circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',profile:'<path d="M7 17L17 7M7 7h10v10"/>',more:'<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',link:'<path d="M10 13a4 4 0 0 0 6 .2l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14 11a4 4 0 0 0-6-.2l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7"/>'};
+ return '<svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+(paths[name]||'')+'</svg>';
+}
+function cardMedia(p){
+ if(safePhotoUrl(p?.photoUrl))return '<div class="avatar card-photo" style="background-image:url('+esc(p.photoUrl)+')" aria-hidden="true"></div>';
+ return '<div class="avatar card-photo avatar-monogram" style="--card-tint:'+esc(autoColor(p?.id))+'" aria-hidden="true">'+cardIcon('person')+'</div>';
+}
 function years(p){return p?.birth?(p.death?p.birth+' – '+p.death:p.birth+' – Present'):(p?.death?'Until '+p.death:'')}
 function parents(p){return (p?.parents||[]).map(get).filter(Boolean)}
 function children(p){return p?members.filter(q=>(q.parents||[]).includes(p.id)):[]}
@@ -276,7 +283,7 @@ function layout(){
     prepareConnections();updateTransform();return;
   }
   if(empty)empty.hidden=true;
-  const W=180,H=192,COUPLE_GAP=46,SIBLING_GAP=26,FAMILY_GAP=96,ROW_GAP=296,LABEL_LEFT=128;
+  const W=276,H=416,COUPLE_GAP=76,SIBLING_GAP=52,FAMILY_GAP=136,ROW_GAP=336,LABEL_LEFT=144;
   const byId=new Map(visibleMembers.map(m=>[m.id,m]));
   const idxMap=new Map(visibleMembers.map((m,i)=>[m.id,i]));
   const maxG=Math.max(...gs),minG=Math.min(...gs);
@@ -411,17 +418,21 @@ function layout(){
         const extraBits='<div class="node-expand-row"><span class="node-role-pill">'+esc(roleLabel)+'</span>'+(fullDates?'<span class="node-full-dates">'+esc(fullDates)+'</span>':'')+'</div>'+(loc?'<p class="node-extra-line">⌖ '+esc(loc)+'</p>':'')+(bio?'<p class="node-extra-bio">'+esc(bio)+'</p>':'');
         html+='<article class="node gen-'+g+(projection.portals?.has(p.id)?' node-linked-family':'')+(isSel?' selected':'')+'" data-variant="'+cardVariant(p)+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+W+'px;height:'+H+'px;--card-h:'+H+'px">'
           +'<div class="node-shell">'
-            +'<div class="node-photo-box">'+familyPortalMarkup(p.id)+'<button type="button" class="node-action-trigger" data-member-menu="'+esc(p.id)+'" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for '+esc(p.name)+'">⋯</button>'
-              +(isSel?'<i class="node-dot"></i>':'')+(cardVariant(p)==='memorial'?'<span class="node-memorial">In memory</span>':'')
-              +'<div class="portrait-slot"></div>'
-              +'<div class="node-scrim" aria-hidden="true"></div>'
-              +'<div class="node-primary-row">'
-                +'<div class="node-text"><h3 class="node-name">'+esc(p.name)+'</h3>'+'<p class="node-years">'+esc(sub||roleLabel)+'</p>'+'</div>'
-                +'<button type="button" class="node-pill" data-open-profile="'+esc(p.id)+'" aria-label="Open details for '+esc(p.name)+'"><span aria-hidden="true">↗</span></button>'
-              +'</div>'
+            +'<div class="node-card-base">'
+              +'<div class="node-photo-box"><div class="portrait-slot"></div></div>'
               +'<button type="button" class="node-hit" data-node="'+esc(p.id)+'" aria-expanded="'+isSel+'" aria-label="'+esc(p.name+(sub?', '+sub:'')+', '+roleLabel)+'"></button>'
+              +'<div class="node-card-info">'
+                +(isSel?'<i class="node-dot"></i>':'')
+                +'<div class="node-primary-row"><div class="node-text"><h3 class="node-name">'+esc(p.name)+'</h3><p class="node-role">'+esc(roleLabel)+'</p>'+(sub?'<p class="node-years">'+esc(sub)+'</p>':'')+'</div>'
+                  +(cardVariant(p)==='memorial'?'<span class="node-memorial">In memory</span>':'')+'</div>'
+                +'<div class="node-footer-tools">'
+                  +'<button type="button" class="node-pill" data-open-profile="'+esc(p.id)+'" aria-label="Open details for '+esc(p.name)+'">'+cardIcon('profile')+'<span>Profile</span></button>'
+                  +'<button type="button" class="node-action-trigger" data-member-menu="'+esc(p.id)+'" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for '+esc(p.name)+'">'+cardIcon('more')+'<span>More</span></button>'
+                +'</div>'
+                +familyPortalMarkup(p.id)
+              +'</div>'
             +'</div>'
-            +'<div class="node-expand" aria-hidden="'+(!isSel)+'">'
+            +'<div class="node-expand" aria-hidden="'+(!isSel)+'"'+(isSel?'':' inert')+'>'
               +'<div class="node-expand-inner">'
                 +extraBits
                 +'<button type="button" class="node-expand-cta" data-open-profile="'+esc(p.id)+'">View full profile <span aria-hidden="true">↗</span></button>'
@@ -607,7 +618,7 @@ function cameraTo(x,y,s,animate=true){cancelCamera();const from={x:tx,y:ty,s:sca
 function fit(animate=true){let v=$('viewport');if(!v.clientWidth)return;const s=Math.max(.22,Math.min(1.16,(v.clientWidth-18)/stageW,(v.clientHeight-28)/stageH));cameraTo((v.clientWidth-stageW*s)/2,Math.max(0,(v.clientHeight-stageH*s)/2),s,animate)}
 function initialFit(){fit(false);if(mobile()){let v=$('viewport'),s=Math.min(.87,Math.max(.74,(v.clientHeight-18)/stageH)),p=positions[selected];cameraTo(v.clientWidth/2-(p?.cx||stageW/2)*s,v.clientHeight*.52-(p?.cy||stageH/2)*s,s,false)}}
 function zoom(f,x=$('viewport').clientWidth/2,y=$('viewport').clientHeight/2){cancelCamera();let ns=Math.max(.22,Math.min(2.1,scale*f));tx=x-(x-tx)*ns/scale;ty=y-(y-ty)*ns/scale;scale=ns;updateTransform()}
-function focus(id,animate=true){let p=positions[id],v=$('viewport');if(!p||!v.clientWidth)return;const ns=mobile()&&scale<.72?.78:scale;cameraTo(v.clientWidth/2-p.cx*ns,v.clientHeight/2-p.cy*ns,ns,animate)}
+function focus(id,animate=true){let p=positions[id],v=$('viewport');if(!p||!v.clientWidth)return;const comfortable=Math.max(.22,Math.min(.95,(v.clientWidth-30)/p.w,((v.clientHeight||p.h+60)-54)/p.h));const ns=Math.max(scale,comfortable);cameraTo(v.clientWidth/2-p.cx*ns,v.clientHeight/2-p.cy*ns,ns,animate)}
 function closeInspector(clearSel=true){
  const el=$('inspector');
  if(el){el.classList.remove('open');el.setAttribute('aria-hidden','true')}
@@ -617,7 +628,7 @@ function closeInspector(clearSel=true){
    n.classList.remove('selected');
    n.querySelector('.node-dot')?.remove();
    n.querySelector('.node-hit')?.setAttribute('aria-expanded','false');
-   n.querySelector('.node-expand')?.setAttribute('aria-hidden','true');
+   n.querySelector('.node-expand')?.setAttribute('aria-hidden','true');n.querySelector('.node-expand')?.setAttribute('inert','');
   });
  }
 }
@@ -631,8 +642,8 @@ function select(id,openDetails=false,center=true){
   el.classList.toggle('selected',match);
   el.querySelector('.node-dot')?.remove();
   el.querySelector('.node-hit')?.setAttribute('aria-expanded',String(match));
-  el.querySelector('.node-expand')?.setAttribute('aria-hidden',String(!match));
-  if(match)(el.querySelector('.node-photo-box')||el.querySelector('.node-shell')||el).insertAdjacentHTML('afterbegin','<i class="node-dot"></i>');
+  el.querySelector('.node-expand')?.setAttribute('aria-hidden',String(!match));el.querySelector('.node-expand')?.toggleAttribute('inert',!match);
+  if(match)(el.querySelector('.node-card-info')||el.querySelector('.node-shell')||el).insertAdjacentHTML('afterbegin','<i class="node-dot"></i>');
  });
  if(center)focus(id);
  if(openDetails){

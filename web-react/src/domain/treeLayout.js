@@ -1,5 +1,5 @@
 // Pure geometry: source-equivalent to the legacy bottom-up layout.
-export const TREE_METRICS=Object.freeze({cardWidth:180,cardHeight:192,coupleGap:46,siblingGap:26,familyGap:96,rowGap:296,labelLeft:128});
+export const TREE_METRICS=Object.freeze({cardWidth:276,cardHeight:416,coupleGap:76,siblingGap:52,familyGap:136,rowGap:336,labelLeft:144});
 export function layoutTree(visibleMembers){
  const gs=[...new Set(visibleMembers.map(m=>m.gen))].sort((a,b)=>a-b);
  if(!visibleMembers.length)return {positions:new Map(),generations:[],width:880,height:600};

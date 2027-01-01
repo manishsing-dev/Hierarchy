@@ -91,8 +91,8 @@ function showStep(overview=false,automatic=false){
   el.classList.toggle('dimmed',!route.some(q=>q.id===id));
   el.classList.toggle('energized',id===selected);el.classList.toggle('selected',id===selected);el.querySelector('.node-dot')?.remove();
   el.querySelector('.node-hit')?.setAttribute('aria-expanded',String(id===selected));
-  el.querySelector('.node-expand')?.setAttribute('aria-hidden',String(id!==selected));
-  if(id===selected)(el.querySelector('.node-photo-box')||el.querySelector('.node-shell')||el).insertAdjacentHTML('afterbegin','<i class="node-dot"></i>');
+  el.querySelector('.node-expand')?.setAttribute('aria-hidden',String(id!==selected));el.querySelector('.node-expand')?.toggleAttribute('inert',id!==selected);
+  if(id===selected)(el.querySelector('.node-card-info')||el.querySelector('.node-shell')||el).insertAdjacentHTML('afterbegin','<i class="node-dot"></i>');
  }
  renderInspector();if(automatic)return;prepareConnections();updateTransform();
  const v=$('viewport'),pts=(overview?route:[current]).map(q=>positions[q.id]);

@@ -1,0 +1,17 @@
+# Partnership history and concurrent spouses — implementation design
+
+The family tree must record the relationships a family reports, without assuming one spouse, a single marriage timeline, a religion, or marital legality. This is a genealogy record, not a legal status adjudicator.
+
+## Existing limitation
+`family_members.spouse_id` is a single reciprocal pointer; normalization checks reciprocity and same-generation current partners. `family_former_partnerships` records divorce/separation only. Existing Quick Connect can auto-include the single partner for a child. Simply adding a second spouse to this model would overwrite or reject the first and could incorrectly choose a child's other parent.
+
+## Proposed v2
+- Canonical partnership episode: distinct immutable ID, two existing member IDs (canonical order), status active/separated/divorced/ended by death/ended, optional precision-preserving start and end dates, provenance, timestamps, review/audit. Several active episodes with different partners are allowed. No self link, orphan record or duplicate active pair. Remarriage to the same person may be another episode; historical states retained.
+- Children continue to have explicit parent relationships. When adding a child, present a selection of the known people, with explicit unknown/no second parent; never assign all current spouses or infer parentage from a marriage. A spouse's death or divorce never erases parental links. Do not ask or infer religion.
+- Current partnership graph groups are no longer disjoint pairs. Use a connected household component with one member card per ID, separate labelled partnership connectors and precise child groups. Former spouses remain visible in profile history and optionally in a separate historical view, not forced into current household. Keep linked-family boundaries intact.
+- Preserve exact old data in a transactional backfill: reciprocal current pairs become one active episode; each former row becomes its own historical episode; no invented start/end dates. Report conflicting legacy pointers/records and any currently linked deceased partner for owner review, do not silently infer death/status or modify people.
+- Add v2 snapshot and v2 owner-controlled RPCs with contributor request review, RLS, input validation, atomic audit and rollback. Until compatibility is mapped, do not allow old v1 writers to edit an unrepresentable multi-partner record. Version native, React and existing web client reading/writing, legacy export recovery (partnerships must be included), delete/link/approval/duplicate-merge and generation normalization. Use test data only until owner approves migration.
+- Run migration/rollback and access isolation in disposable PGlite/Supabase, compare all v1 records and edges, test two current spouses, remarriage after death/divorce, missing dates, repeated episodes, siblings/half-siblings, conflicting dates, orphan/duplicate/self, separate family views, small-screen layout, backup round trip and legacy clients. No live schema/permission changes before review.
+
+## Current work
+`src/domain/partnershipEpisodes.js` is a **pure React domain prototype** under `web-react/`, tested on fictional records for validation, multiple active partners, historical episodes, generation consistency and explicit child-parent choices. The production web and native app still use the original one-current-partner schema. No user data accessed or modified; no live migration or new controls claiming v2 support.

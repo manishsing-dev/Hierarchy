@@ -28,3 +28,29 @@
 .saved-family-row{display:flex;gap:5px;align-items:stretch}
 .saved-family-row .family-option{flex:1;min-width:0;white-space:normal}
 .linked-family-preview{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+
+/* Portrait first; information and accessible controls occupy a separate footer. */
+.member-card{display:flex;flex-direction:column;background:var(--surface);color:var(--text);overflow:hidden}
+.member-card[data-variant="male"],.member-card[data-variant="female"],.member-card[data-variant="memorial"]{background:var(--surface)}
+.member-card__media{position:relative;inset:auto;flex:0 0 210px;height:210px;width:100%;border-radius:20px 20px 42px 0;transition:flex-basis .24s ease,height .24s ease;background:radial-gradient(ellipse at 25% 20%,color-mix(in srgb,var(--card-tint) 78%,#fff),transparent 80%),linear-gradient(145deg,var(--card-tint),#1e192f);color:#fff}
+.member-card__media.has-photo{background:var(--surface-secondary)}
+.member-card__media img{object-fit:contain;object-position:center}
+.member-card__media::before,.member-card__media::after{display:none!important}
+.card-icon{width:20px;height:20px;display:block;flex:none}
+.portrait-empty{width:82px;height:82px;stroke-width:1.45}
+.member-card__info{display:flex;flex-direction:column;flex:1;min-height:0;position:relative;z-index:3;padding:10px 12px 11px;gap:7px;color:var(--text);pointer-events:none}
+.member-card__caption{display:flex;position:static;align-items:flex-start;justify-content:space-between;flex:1;min-height:0;background:none;padding:0;gap:4px}
+.member-card__caption strong{font-size:19px;font-weight:760;line-height:1.13;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.member-card__caption small{font-size:12px;line-height:1.2;font-weight:550;color:var(--muted);white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;margin-top:3px}
+.member-card__memorial{position:static;flex:none;color:var(--text);background:#b4a48a20;border-color:#b4a48a}
+.member-card__tools{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.member-card__open{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;width:auto;min-height:36px;height:36px;padding:4px 8px;font-size:12px;font-weight:700;pointer-events:auto}
+.member-card__portals{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;max-width:none;pointer-events:none}
+.member-card__portals:has(> :only-child){grid-template-columns:1fr}
+.portal-badge{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:39px;min-width:0;padding:4px 6px;background:var(--surface-secondary);color:var(--text);border-radius:9px;pointer-events:auto;overflow:hidden}
+.portal-badge span{font-size:10.5px;font-weight:650;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.portal-badge strong{display:flex;align-items:center;gap:3px;font-size:12px;line-height:1.05;margin:0;white-space:nowrap}
+.portal-badge .card-icon{width:14px;height:14px}
+@media(hover:hover) and (pointer:fine){.member-card:hover .member-card__media{flex-basis:189px;height:189px}}
+@media(prefers-reduced-motion:reduce){.member-card__media{transition:none}}
+.member-card__open{height:44px;min-height:44px}

@@ -1,0 +1,35 @@
+/* Portrait-first family cards. Fixed base bounds match the layout and connectors. */
+.node .node-shell{--member-surface:#191a2a;--member-ink:#f8f6ff;--member-muted:#c5c0d5;--member-action:#29263e;--member-line:#ffffff26;background:var(--member-surface);border-radius:26px;transform-origin:center center}
+:root[data-theme="light"] .node .node-shell{--member-surface:#fff;--member-ink:#282238;--member-muted:#675e77;--member-action:#f1edf8;--member-line:#dcd4e8;background:var(--member-surface)}
+.node-card-base{position:relative;display:flex;flex-direction:column;height:calc(var(--card-h) - 6px);min-height:0;flex:none;overflow:hidden;background:var(--member-surface)}
+.node .node-photo-box{height:210px;flex:0 0 210px;background:#1b1828;border-radius:21px 21px 42px 0;overflow:hidden;isolation:isolate;transition:flex-basis .24s ease,height .24s ease}
+:root[data-theme="light"] .node .node-photo-box{background:#eeeaf5}
+.node .node-photo-box::before,.node .node-photo-box::after{display:none!important}
+.node .card-photo{background-size:contain;background-repeat:no-repeat;background-position:center!important}
+.node .avatar-monogram,:root[data-theme="light"] .node .avatar-monogram{display:grid;place-items:center;padding:0;background:radial-gradient(ellipse at 30% 20%,color-mix(in srgb,var(--card-tint) 74%,#fff 26%),transparent 78%),linear-gradient(150deg,var(--card-tint),#161526 95%);color:#fff}
+.node .avatar-monogram .card-icon{width:82px;height:82px;stroke-width:1.45;filter:drop-shadow(0 3px 8px #140b2f40)}
+.node .card-icon{width:20px;height:20px;display:block;flex:none}
+.node .node-card-info{position:relative;z-index:3;display:flex;flex-direction:column;flex:1;min-height:0;gap:7px;padding:10px 12px 11px;background:var(--member-surface);pointer-events:none;color:var(--member-ink)}
+.node .node-primary-row{display:flex;align-items:flex-start;gap:4px;min-height:0;flex:1;padding:0;background:none;pointer-events:none}
+.node .node-name,:root[data-theme="light"] .node .node-name{color:var(--member-ink);font-size:19px;font-weight:760;line-height:1.13;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-shadow:none}
+.node .node-role,.node .node-years,:root[data-theme="light"] .node .node-years{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;white-space:normal;color:var(--member-muted);font-size:12px;line-height:1.2;font-weight:550;margin:3px 0 0}
+.node .node-years{font-weight:650}
+.node .node-memorial{position:static;align-self:flex-start;flex:none;border-radius:7px;font-size:10px;padding:4px 6px;background:#d8cdb52c;border:1px solid #b4a48a;color:var(--member-ink)}
+.node .node-footer-tools{display:grid;grid-template-columns:1fr 1fr;gap:7px;pointer-events:none}
+.node .node-pill,.node .node-action-trigger,:root[data-theme="light"] .node .node-action-trigger{position:static;display:flex;align-items:center;justify-content:center;gap:7px;pointer-events:auto;opacity:1;width:auto;height:36px;min-width:0;padding:4px 8px;border-radius:9px;background:var(--member-action);border:1px solid var(--member-line);color:var(--member-ink);font-size:12px;font-weight:700;box-shadow:none;backdrop-filter:none;transform:none}
+.node .node-footer-tools button:hover{border-color:#a98af8;filter:brightness(1.07)}
+.node .family-portals{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;gap:5px;pointer-events:none}
+.node .family-portal,:root[data-theme="light"] .node .family-portal{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:39px;min-width:0;padding:4px 6px;background:var(--member-action);border:1px solid #a185d888;border-radius:9px;box-shadow:none;color:var(--member-ink);pointer-events:auto;overflow:hidden}
+.node .family-portal-label{display:block;font-size:10.5px;font-weight:650;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.node .family-portal-count{font-size:12px;font-weight:760;line-height:1.05;white-space:nowrap}
+.node .family-portals:has(> :only-child){grid-template-columns:1fr}
+.node .node-dot,.node.selected .node-dot{right:9px;top:9px;z-index:5}
+.node .node-hit{inset:0;z-index:2}
+.node .node-expand{background:var(--member-surface)}
+.node .node-expand-inner{max-height:180px;overflow:hidden}
+.node.selected .node-expand-inner{overflow:auto}
+@media(hover:hover) and (pointer:fine){.node:hover:not(.out) .node-photo-box{height:189px;flex-basis:189px}}
+@media(prefers-reduced-motion:reduce){.node .node-photo-box{transition:none}}
+.node .node-footer-tools button{height:44px}
+.node .family-portal-count{display:flex;align-items:center;gap:4px}
+.node .family-portal-count .card-icon{width:14px;height:14px}

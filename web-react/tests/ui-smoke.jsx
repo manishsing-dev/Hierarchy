@@ -23,6 +23,12 @@ assert(q('.studio-shell [data-person="mother"]'));
 assert(!q('.studio-shell [data-person="mg-a"]'));
 assert.equal(q('.studio-shell [data-person="father"]').dataset.variant,'male');
 assert.equal(q('.studio-shell [data-person="mother"]').dataset.variant,'female');
+const portrait=q('.studio-shell [data-person="mother"]');
+assert.equal(portrait.style.width,'276px');assert.equal(portrait.style.height,'416px');
+assert.equal(portrait.querySelector('.member-card__media').textContent.trim(),'');
+assert(portrait.querySelector('.member-card__media svg'));assert(!portrait.querySelector('.member-card__media button,.member-card__media .portal-badge'));
+assert(portrait.querySelector('.member-card__info .portal-badge svg'));assert(portrait.querySelector('.member-card__info .member-card__open svg'));
+
 await click(portal());
 assert(q('.family-drawer [data-person="mg-a"]'),'drawer contains the maternal branch');
 assert(q('.studio-shell [data-person="mother"]'),'main canvas remains mounted');

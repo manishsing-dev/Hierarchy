@@ -46,7 +46,9 @@ export function useViewport(layout){
  function endPointer(e){pointers.current.delete(e.pointerId);if(pointers.current.size<2)pinch.current=null}
  function focus(id){
   const b=layout.positions.get(id),el=ref.current;if(!b||!el)return;
-  setTransform(t=>({scale:t.scale,x:el.clientWidth/2-b.cx*t.scale,y:el.clientHeight/2-b.cy*t.scale}));
+  if(!el.clientWidth||!el.clientHeight)return;
+  const comfortable=clamp(Math.min(.95,(el.clientWidth-30)/b.w,(el.clientHeight-54)/b.h));
+  setTransform(t=>{const scale=Math.max(t.scale,comfortable);return{scale,x:el.clientWidth/2-b.cx*scale,y:el.clientHeight/2-b.cy*scale}});
  }
  return {ref,transform,fit,zoom,focus,events:{onPointerDown,onPointerMove,onPointerUp:endPointer,onPointerCancel:endPointer}};
 }

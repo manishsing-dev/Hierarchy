@@ -9,7 +9,7 @@ import {cardVariant} from '../src/domain/colors.js';
 import {BLOOD_GROUPS,redCellTypeCompatible,theoreticalDonorTypes,theoreticalRecipientTypes} from '../src/domain/bloodGroups.js';
 import {sampleRepository} from '../src/services/sampleFamily.js';
 const require=createRequire(import.meta.url),legacy=require('../../dist/family-views.js');
-test('pure React layout exactly matches the current legacy renderer for five fictional fixtures and double row gap',()=>{
+test('pure React layout exactly matches the current legacy renderer for five fictional fixtures and larger card spacing',()=>{
  const input=JSON.parse(execFileSync('node',['../android-native/parity/extract-web-layout.cjs','../dist/app.js'],{encoding:'utf8'}));
  assert.equal(input.length,5);
  for(const fixture of input){
@@ -17,9 +17,9 @@ test('pure React layout exactly matches the current legacy renderer for five fic
   assert.equal(actual.width,fixture.width);assert.equal(actual.height,fixture.height);
   assert.deepEqual([...actual.positions.values()].map(({id,x,y,w,h})=>({id,x,y,w,h})),fixture.boxes);
  }
- assert.equal(TREE_METRICS.rowGap,296);
+ assert.equal(TREE_METRICS.cardWidth,276);assert.equal(TREE_METRICS.cardHeight,416);assert.equal(TREE_METRICS.coupleGap,76);assert.equal(TREE_METRICS.siblingGap,52);assert.equal(TREE_METRICS.rowGap,336);
  const a=layoutTree([{id:'a',gen:0,parents:[]},{id:'b',gen:1,parents:['a']}]);
- assert.equal(a.positions.get('b').y-a.positions.get('a').y-a.positions.get('a').h,296);
+ assert.equal(a.positions.get('b').y-a.positions.get('a').y-a.positions.get('a').h,336);
 });
 test('both graph engines produce identical IDs and linked portals for every sample root',()=>{
  const members=sampleRepository.read();
