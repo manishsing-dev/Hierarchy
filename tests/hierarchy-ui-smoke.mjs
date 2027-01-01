@@ -7,7 +7,7 @@ const html=fs.readFileSync(new URL('index.html',dist),'utf8');
 const dom=new JSDOM(html,{url:'https://example.invalid/Hierarchy/',runScripts:'outside-only',pretendToBeVisual:true});
 const {window:w}=dom,d=w.document;
 w.matchMedia=q=>({matches:q.includes('max-width'),addEventListener(){},removeEventListener(){}});
-w.requestAnimationFrame=()=>1;w.cancelAnimationFrame=()=>{};w.Path2D=class{moveTo(){}bezierCurveTo(){}};
+w.requestAnimationFrame=()=>1;w.cancelAnimationFrame=()=>{};w.Path2D=class{moveTo(){}lineTo(){}bezierCurveTo(){}};
 w.structuredClone=structuredClone;w.confirm=()=>true;
 const state={configured:true,status:'live',user:{id:'owner',email:'owner@example.invalid'},role:'owner',isOwner:true,canView:true,canContribute:true,pendingCounts:{changes:0,access:0}};
 const members=[{id:'father',name:'Fixture Father',gen:0,role:'Father',terms:'m',spouse:'mother',parents:[]},{id:'mother',name:'Fixture Mother',gen:0,role:'Mother',terms:'f',spouse:'father',parents:[]},{id:'self',name:'Fixture Self',gen:1,role:'You',parents:['father','mother']},{id:'one',name:'Fixture Child',gen:1,role:'Child',parents:['father']},{id:'duplicate-1',name:'Same Name',gen:0,role:'Member',parents:[]},{id:'duplicate-2',name:'Same Name',gen:0,role:'Member',parents:[]}];
