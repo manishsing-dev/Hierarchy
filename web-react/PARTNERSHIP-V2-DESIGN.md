@@ -15,3 +15,6 @@ The family tree must record the relationships a family reports, without assuming
 
 ## Current work
 `src/domain/partnershipEpisodes.js` is a **pure React domain prototype** under `web-react/`, tested on fictional records for validation, multiple active partners, historical episodes, generation consistency and explicit child-parent choices. The production web and native app still use the original one-current-partner schema. No user data accessed or modified; no live migration or new controls claiming v2 support.
+
+## Isolated DB/API milestone
+The guarded SQL draft and PGlite regression are in supabase/prototypes/partnership-episodes-v2.sql and tests/hierarchy-partnership-v2-smoke.mjs. The versioned snapshot, add/end episode, explicit child and reviewed parent replacement RPCs passed synthetic cases for concurrent partnerships, death ending only one episode, old reciprocal pair/history preservation, separate children, unknown co-parent, dates, stale edits, cycle rollback, owner/contributor/outsider/anonymous access and immutable audit records. This is intentional fixture-only legacy freeze, not deployable migration; remaining lifecycle and client parity still required. See supabase/prototypes/README.md.
