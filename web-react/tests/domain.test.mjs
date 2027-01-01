@@ -96,3 +96,16 @@ test('main household recovery and partner family are equivalent in legacy and Re
  const newLinks=['mother','father',link.key];const home=describe(people,{roots:householdForMember(people,'self'),main:true},newLinks);
  assert(home.visible.has('self'));assert(!home.visible.has('child'));assert(describe(people,link.scope,newLinks).visible.has('child'));
 });
+
+test('order-independent protected core and explicit paternal lineage match the legacy graph',async()=>{
+ const {repairMainRoots,mainLineageForMember,suggestMainHousehold}=await import('../src/domain/familyGraph.js');
+ const people=sampleRepository.read(),orders=[['mother','father','sister'],['sister','father','mother'],['father','sister','mother']];
+ for(const keys of orders){
+  assert.deepEqual(suggestMainHousehold(people,keys),legacy.suggestMainHousehold(people,keys));
+  assert.deepEqual(repairMainRoots(people,['sister','husband'],keys),legacy.repairMainRoots(people,['sister','husband'],keys));
+  const x=mainLineageForMember(people,'father');
+  const main=describe(people,{roots:x.roots,main:true},keys,x.anchors,x.lineage);
+  for(const id of ['self','father','pg-a','pg-b'])assert(main.visible.has(id));
+  assert(!main.visible.has('mg-a'));
+ }
+});

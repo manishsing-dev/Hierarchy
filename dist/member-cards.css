@@ -33,3 +33,10 @@
 .node .node-footer-tools button{height:44px}
 .node .family-portal-count{display:flex;align-items:center;gap:4px}
 .node .family-portal-count .card-icon{width:14px;height:14px}
+
+/* All card looks use the same size, data and controls. */
+.node .node-shell,:root[data-theme="light"] .node .node-shell{--member-surface:var(--hc-surface);--member-ink:var(--hc-ink);--member-muted:var(--hc-muted);--member-action:var(--hc-action);--member-line:var(--hc-line);background:var(--member-surface);border-radius:var(--hc-radius)}
+.node .node-photo-box,:root[data-theme="light"] .node .node-photo-box{border-radius:var(--hc-photo-radius);background:var(--hc-frame)}
+.node .portrait-slot{inset:var(--hc-photo-inset);width:auto;height:auto;overflow:hidden;border-radius:calc(var(--hc-radius)*.52)}
+.node .node-name,:root[data-theme="light"] .node .node-name{font-family:var(--hc-title-font);letter-spacing:var(--hc-title-spacing);text-transform:var(--hc-title-transform)}
+.node .node-footer-tools{border-top:var(--hc-divider)}

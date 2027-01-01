@@ -37,3 +37,4 @@
 @keyframes familyNavSlide{from{transform:translateX(-104%)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.family-nav-drawer{animation:none}}
 .member-card:has(.portal-badge:nth-child(3)) .member-card__media{height:165px;flex-basis:165px}
+@media(max-width:850px){.topbar{flex-wrap:wrap}.top-actions{flex-wrap:wrap;justify-content:flex-end;min-width:0}.top-actions select{max-width:134px}}

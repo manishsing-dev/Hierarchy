@@ -54,3 +54,13 @@
 @media(hover:hover) and (pointer:fine){.member-card:hover .member-card__media{flex-basis:189px;height:189px}}
 @media(prefers-reduced-motion:reduce){.member-card__media{transition:none}}
 .member-card__open{height:44px;min-height:44px}
+
+/* Same shared token source as dist/member-cards.css; card geometry unchanged. */
+.member-card,.member-card[data-variant]{background:var(--hc-surface);color:var(--hc-ink);border-radius:var(--hc-radius)}
+.member-card__media,.member-card__media.has-photo{border-radius:var(--hc-photo-radius);padding:var(--hc-photo-inset)}
+.member-card__media.has-photo{background:var(--hc-frame)}
+.member-card__info{color:var(--hc-ink);background:var(--hc-surface)}
+.member-card__caption strong{color:var(--hc-ink);font-family:var(--hc-title-font);letter-spacing:var(--hc-title-spacing);text-transform:var(--hc-title-transform)}
+.member-card__caption small{color:var(--hc-muted)}
+.member-card__tools{border-top:var(--hc-divider)}
+.member-card__open,.member-card .portal-badge{background:var(--hc-action);color:var(--hc-ink);border-color:var(--hc-line)}

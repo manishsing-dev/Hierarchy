@@ -141,7 +141,7 @@ test('marital household link keeps a sister and partner shared, moves only confi
 });
 test('third parental shortcut of a married daughter cannot swallow her own parents and siblings',()=>{
  const {repairMainRoots,partnerFamilyLink,isBoundaryLink,householdForMember}=require('../dist/family-views.js');
- const data=[...fixture,person('sister',['father','mother'],'husband'),person('husband',['husband-parent'],'sister'),person('husband-parent'),person('joint',['sister','husband']),person('other-brother',['father','mother'])];
+ const data=[...fixture,person('sister',['father','mother'],'husband'),person('husband',['husband-parent'],'sister'),person('husband-parent'),person('joint',['sister','husband']),person('other-brother',['father','mother'])].map(p=>({...p,gen:['PG1','PG2','MG1','MG2','husband-parent'].includes(p.id)?0:['father','mother','aunt','uncle'].includes(p.id)?1:2}));
  const links=['mother','father','sister'];
  assert(!isBoundaryLink(data,'sister',links),'a parent shortcut for own daughter must not exclude main household');
  const repaired=repairMainRoots(data,['sister','husband'],links);
@@ -152,4 +152,46 @@ test('third parental shortcut of a married daughter cannot swallow her own paren
  const partner=partnerFamilyLink(data,'sister');const converted=['mother','father',partner.key];
  const fixed=describe(data,{roots:householdForMember(data,'self'),main:true},converted,['father','mother']);
  assert(fixed.visible.has('self'));assert(fixed.visible.has('other-brother'));assert(fixed.visible.has('sister'));assert(!fixed.visible.has('joint'));
+});
+test('all six legacy shortcut insertion orders recover the same main household, with explicit anchors preserved',()=>{
+ const {repairMainRoots,suggestMainHousehold}=require('../dist/family-views.js');
+ const data=[...fixture,person('daughter',['father','mother'],'mate'),person('mate',[],'daughter')].map(p=>({...p,gen:['PG1','PG2','MG1','MG2'].includes(p.id)?0:['father','mother','aunt','uncle'].includes(p.id)?1:2}));
+ const permutations=[['mother','father','daughter'],['mother','daughter','father'],['father','mother','daughter'],['father','daughter','mother'],['daughter','mother','father'],['daughter','father','mother']];
+ for(const links of permutations){
+  assert.deepEqual(repairMainRoots(data,['daughter','mate'],links).sort(),['father','mother']);
+  const main=describe(data,{roots:['daughter','mate'],main:true},links);
+  assert(main.visible.has('self'));assert(main.visible.has('father'));assert(main.visible.has('daughter'));
+  assert.deepEqual(suggestMainHousehold(data,links).anchors.sort(),['father','mother']);
+  assert.deepEqual(repairMainRoots(data,['daughter','mate'],links,['daughter','mate']).sort(),['daughter','mate']);
+ }
+});
+test('explicit primary lineage preserves both grandfather and grandchildren even with old shortcut for their father',()=>{
+ const {mainLineageForMember,repairMainRoots,isBoundaryLink}=require('../dist/family-views.js');
+ const data=fixture.map(p=>({...p,gen:['PG1','PG2','MG1','MG2'].includes(p.id)?0:['father','mother','aunt','uncle'].includes(p.id)?1:2}));
+ const links=['mother','father'],line=mainLineageForMember(data,'father');
+ assert.deepEqual(line.roots.sort(),['PG1','PG2']);
+ const roots=repairMainRoots(data,line.roots,links,line.anchors,line.lineage);
+ const main=describe(data,{roots,main:true},links,line.anchors,line.lineage);
+ for(const id of ['PG1','PG2','father','mother','self','uncle'])assert(main.visible.has(id),id);
+ assert(!main.visible.has('MG1'));assert(!main.visible.has('aunt'));
+ assert(!isBoundaryLink(data,'father',links,line.anchors,line.lineage));assert(isBoundaryLink(data,'mother',links,line.anchors,line.lineage));
+});
+test('ambiguous unrelated earliest households are not chosen by insertion order',()=>{
+ const {suggestMainHousehold,isBoundaryLink}=require('../dist/family-views.js');
+ const data=[person('root1'),person('first',['root1']),person('root2'),person('second',['root2'])];
+ for(const links of [['first','second'],['second','first']]){
+  assert(suggestMainHousehold(data,links).ambiguous);assert.deepEqual(suggestMainHousehold(data,links).anchors,[]);
+  assert(!isBoundaryLink(data,'first',links));assert(!isBoundaryLink(data,'second',links));
+  assert(isBoundaryLink(data,'second',links,['first']));
+ }
+});
+test('patrilineal partner recommendation uses recorded terms and descent only, never guesses or links automatically',()=>{
+ const {recommendPartnerLink,primaryLineageDescendant}=require('../dist/family-views.js');
+ const data=[...fixture,person('sister',['father','mother'],'husband'),person('husband',[],'sister')].map(p=>({...p,terms:['father','husband'].includes(p.id)?'m':['mother','sister'].includes(p.id)?'f':''}));
+ const home={roots:['PG1','PG2'],main:true},link=recommendPartnerLink(data,'sister',home,[]);
+ assert.equal(link.partner,'husband');assert(primaryLineageDescendant(data,'sister',home));
+ assert.equal(recommendPartnerLink(data,'mother',home,[]),null,'mother is spouse boundary, not primary descendant');
+ assert.equal(recommendPartnerLink(data,'father',home,[]),null);assert.equal(recommendPartnerLink(data,'sister',home,[link.key]),null);
+ const unknown=data.map(p=>p.id==='husband'?{...p,terms:''}:p);assert.equal(recommendPartnerLink(unknown,'sister',home,[]),null);
+ assert(describe(data,home,[]).visible.has('sister'),'recommendation does not itself hide records');
 });

@@ -72,6 +72,11 @@ const group=q('#blood-type');await act(async()=>{group.value='A+';group.dispatch
 assert.match(q('.profile-panel').textContent,/O-/);
 await click(q('[aria-label="Close blood group guide"]'));
 const theme=q('#theme');await act(async()=>{theme.value='dark';theme.dispatchEvent(new w.Event('change',{bubbles:true}))});assert.equal(document.documentElement.dataset.theme,'dark');
+const cardStyle=q('#card-style');const width=q('.studio-shell .member-card').style.width;
+await act(async()=>{cardStyle.value='ticket';cardStyle.dispatchEvent(new w.Event('change',{bubbles:true}))});
+assert.equal(document.documentElement.dataset.cardStyle,'ticket');assert.equal(w.localStorage.getItem('hierarchy-react-card-style'),'ticket');assert.equal(q('.studio-shell .member-card').style.width,width);
+await act(async()=>{theme.value='light';theme.dispatchEvent(new w.Event('change',{bubbles:true}))});assert.equal(document.documentElement.dataset.cardStyle,'ticket');
+
 await act(async()=>{mobile=true;for(const listener of listeners)listener()});
 assert(!q('.family-sidebar'));await click(portal());
 assert(!q('.family-drawer'),'mobile always opens the full canvas');assert(q('.studio-shell [data-person="mg-a"]'));
