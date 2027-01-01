@@ -1,0 +1,64 @@
+/* Read-only projections of the canonical family graph. No records are copied or changed. */
+(function(root,factory){
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ else root.HierarchyFamilyViews=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ function index(members){
+  const byId=new Map(members.map(p=>[p.id,p])),children=new Map(members.map(p=>[p.id,[]]));
+  for(const p of members)for(const parent of new Set(p.parents||[]))if(parent!==p.id&&children.has(parent))children.get(parent).push(p.id);
+  return {byId,children};
+ }
+ function existing(ids,graph){return [...new Set(ids||[])].filter(id=>graph.byId.has(id))}
+ function project(graph,scope){
+  if(!scope)return new Set(graph.byId.keys());
+  const roots=existing(scope.roots,graph);
+  if(!roots.length)return new Set(graph.byId.keys());
+  const stop=new Set(existing(scope.stopAt,graph)),lineage=new Set(roots);
+  for(const id of lineage){
+   if(stop.has(id))continue;
+   for(const child of graph.children.get(id)||[])lineage.add(child);
+  }
+  const visible=new Set([...lineage,...existing(scope.include,graph)]);
+  // Partners are boundary people, not additional descendant roots.
+  for(const id of [...visible]){
+   const mate=graph.byId.get(id)?.spouse;
+   if(mate&&graph.byId.has(mate))visible.add(mate);
+  }
+  return visible;
+ }
+ function rootsBehind(graph,targets,visible){
+  const seen=new Set(existing(targets,graph)),roots=[];
+  for(const id of seen){
+   const ps=existing(graph.byId.get(id)?.parents,graph).filter(p=>p!==id&&!visible.has(p));
+   if(!ps.length)roots.push(id);
+   for(const p of ps)seen.add(p);
+  }
+  // Invalid/cyclic ancestry is bounded by visited IDs; never loop or lose the bridge.
+  return roots.length?roots:existing(targets,graph);
+ }
+ function describe(members,scope){
+  const graph=index(members),valid=!!scope&&existing(scope.roots,graph).length>0;
+  const visible=project(graph,valid?scope:null),portals=new Map();
+  if(valid){
+   for(const id of visible){
+    const person=graph.byId.get(id),parentIds=existing(person.parents,graph).filter(p=>!visible.has(p));
+    const childIds=(graph.children.get(id)||[]).filter(c=>!visible.has(c));
+    const entries=[];
+    function add(kind,roots,stopAt){
+     if(!roots.length)return;
+     const destination={roots,include:[id],stopAt};
+     const next=project(graph,destination);
+     const count=[...next].filter(p=>!visible.has(p)).length;
+     if(count)entries.push({kind,scope:destination,count,bridge:id});
+    }
+    add('parents',rootsBehind(graph,parentIds,visible),[id]);
+    add('children',childIds,[]);
+    if(entries.length)portals.set(id,entries);
+   }
+  }
+  return {valid,visible,portals,members:members.filter(p=>visible.has(p.id))};
+ }
+ return {describe};
+});

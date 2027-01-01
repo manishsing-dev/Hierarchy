@@ -53,7 +53,7 @@ function choosePath(){
   $('pathPreview').innerHTML=result.length<2?'<p class="modal-note">'+(result.length?'Choose two different people.':'No recorded connection yet. Add a parent or partner in Edit profile.')+'</p>':'<div class="kinTitle">'+esc(describePath(result))+'</div>'+result.map(({id,via})=>'<div class="hop">'+avatar(get(id))+'<strong>'+esc(get(id).name)+'</strong><small>'+via+'</small></div>').join('');
  }
  $('fromPerson').onchange=$('toPerson').onchange=preview;preview();
- $('traceNow').onclick=()=>{closeModal();route=result;step=0;showStep(true);replayTrace()};
+ $('traceNow').onclick=()=>{closeModal();if(familyScope)familyAll();route=result;step=0;showStep(true);replayTrace()};
 }
 function showStep(overview=false,automatic=false){
  if(!automatic)stopTour();

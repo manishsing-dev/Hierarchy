@@ -43,3 +43,6 @@ Run the disposable SQL contract test from the repository with the existing locke
 
 ## Dev follow-up (not in the signed v0.3 APK)
 Expanded Tree Tools includes direct searchable member discovery, a clearer carousel label, a result count and empty-state hint, and generation disambiguation. Search is local/read-only. Kotlin compile and 49 JVM tests passed; actual handset navigation, large fonts and TalkBack remain unverified. Existing v0.3 QA receipt describes the previous signed APK, not this source-only change.
+
+## Web linked-family views (1 January)
+The linked-tree sidebar and portal navigation are web-only. Native v0.3 retains the historical b08a7de geometry and its existing golden fixture; it does not yet implement the newer bottom-up web layout or linked-family views. The extractor supports the web full-tree projection for comparison without regenerating the historical fixture. Do not claim current web/native visual parity or promote the native APK based on this web-only work.
