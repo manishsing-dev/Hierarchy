@@ -8,8 +8,16 @@
     "build": "vite build",
     "preview": "vite preview",
     "check:modules": "node tests/check-modules.mjs",
-    "test": "npm run check:modules && node --test tests/domain.test.mjs && vite build --ssr tests/ui-smoke.jsx --outDir .test-build && node .test-build/ui-smoke.js"
+    "test": "npm run check:modules && node --test tests/*.test.mjs && vite build --ssr tests/ui-smoke.jsx --outDir .test-build && node .test-build/ui-smoke.js"
   },
-  "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"},
-  "devDependencies": {"vite": "8.4.6", "@vitejs/plugin-react": "6.4.0", "jsdom": "31.3.0"}
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.4.0",
+    "jsdom": "31.3.0",
+    "vite": "8.4.6"
+  }
 }

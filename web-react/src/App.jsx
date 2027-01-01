@@ -1,4 +1,7 @@
-import {useEffect,useState} from 'react';
+import {lazy,Suspense,useEffect,useState} from 'react';
+import {ReadOnlyGate} from './components/ReadOnlyGate.jsx';
+import {qaConfig} from './services/supabase/config.js';
+const QaApp=lazy(()=>import('./components/QaApp.jsx'));
 import {sampleRepository} from './services/sampleFamily.js';
 import {scopeName} from './domain/familyGraph.js';
 import {useTheme} from './hooks/useTheme.js';
@@ -14,8 +17,7 @@ import './styles/base.css';
 import './styles/layout.css';
 import './styles/tree.css';
 import './styles/card.css';
-export default function App(){
- const [members]=useState(()=>sampleRepository.read());
+export function FamilyWorkspace({members,preview=true,role,onSignOut}){
  const theme=useTheme(),navigation=useFamilyNavigation(members);
  const [mobile,setMobile]=useState(()=>globalThis.matchMedia?.('(max-width: 850px)').matches??false);
  const [sidebar,setSidebar]=useState(!mobile);
@@ -26,14 +28,29 @@ export default function App(){
  const drawerActive=!!navigation.drawer;
  return <>
   <div className="studio-shell" inert={drawerActive||!!profile||bloodGuide?true:undefined}>
-   <TopBar preference={theme.preference} onTheme={theme.setPreference} onSidebar={()=>setSidebar(v=>!v)} onBloodGuide={()=>setBloodGuide(true)}/>
+   <TopBar preview={preview} role={role} onSignOut={onSignOut} preference={theme.preference} onTheme={theme.setPreference} onSidebar={()=>setSidebar(v=>!v)} onBloodGuide={()=>setBloodGuide(true)}/>
    <main className={'workspace'+(sidebar?' has-sidebar':'')}>
-    {sidebar&&<FamilySidebar members={members} navigation={navigation} mobile={mobile} onClose={()=>setSidebar(false)}/>}
+    {sidebar&&<FamilySidebar preview={preview} members={members} navigation={navigation} mobile={mobile} onClose={()=>setSidebar(false)}/>}
     <TreeCanvas title={scopeName(members,navigation.main.scope)} total={members.length} projection={navigation.primary} selected={navigation.main.selected} onSelect={id=>navigation.select(id)} onPortal={p=>{navigation.openPortal(p,{mobile});if(mobile)setSidebar(false)}} onProfile={onProfile}/>
    </main>
   </div>
   <div inert={profile||bloodGuide?true:undefined}><FamilyDrawer members={members} navigation={navigation} mobile={mobile} onProfile={onProfile}/></div>
   {bloodGuide&&<BloodGroupGuide onClose={()=>setBloodGuide(false)}/>}
-  <ProfilePanel person={members.find(p=>p.id===profile)} members={members} onClose={()=>setProfile(null)} onLocate={onLocate}/>
+  <ProfilePanel preview={preview} person={members.find(p=>p.id===profile)} members={members} onClose={()=>setProfile(null)} onLocate={onLocate}/>
  </>;
+}
+
+export default function App({repository}={}){
+ const [source]=useState(()=>{
+  if(repository)return {repository};
+  try{
+   const config=qaConfig(import.meta.env);
+   if(config)return {config};
+   return {members:sampleRepository.read()};
+  }catch{return {error:true}}
+ });
+ if(source.error)return <main className="auth-screen"><p role="alert">Invalid test workspace configuration. No family data loaded.</p></main>;
+ if(source.repository)return <ReadOnlyGate repository={source.repository} Workspace={FamilyWorkspace}/>;
+ if(source.config)return <Suspense fallback={<main className="auth-screen">Loading private QA…</main>}><QaApp config={source.config} Workspace={FamilyWorkspace}/></Suspense>;
+ return <FamilyWorkspace members={source.members}/>;
 }

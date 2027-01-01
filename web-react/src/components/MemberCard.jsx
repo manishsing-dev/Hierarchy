@@ -6,7 +6,7 @@ export function MemberCard({person,box,selected,portals=[],onSelect,onPortal,onP
  const photo=typeof person.photoUrl==='string'&&/^https:\/\/[^\s"'()<>\\]+$/i.test(person.photoUrl)?person.photoUrl:null;
  return <article data-variant={tone} className={'member-card'+(selected?' is-selected':'')+(portals.length?' is-linked':'')} style={{left:box.x,top:box.y,width:box.w,height:box.h,'--card-tint':colorFor(person.id)}} data-person={person.id}>
   <div className="member-card__media">
-   {photo?<img src={photo} alt="" loading="lazy"/>:<span aria-hidden="true">{initials(person.name)}</span>}
+   {photo?<img src={photo} alt="" loading="lazy" referrerPolicy="no-referrer"/>:<span aria-hidden="true">{initials(person.name)}</span>}
   </div>
   <button type="button" className="member-card__hit" aria-label={person.name+', '+(person.role||'Member')} aria-pressed={selected} onClick={()=>onSelect(person.id)}/>
   {portals.length>0&&<div className="member-card__portals">{portals.map(portal=>

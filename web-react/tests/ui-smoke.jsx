@@ -50,5 +50,34 @@ const theme=q('#theme');await act(async()=>{theme.value='dark';theme.dispatchEve
 await act(async()=>{mobile=true;for(const listener of listeners)listener()});
 assert(!q('.family-sidebar'));await click(portal());
 assert(!q('.family-drawer'),'mobile always opens the full canvas');assert(q('.studio-shell [data-person="mg-a"]'));
+// A separate injected test repository, with no network and entirely fictional names.
+let notify,mode='denied',deferred,failedSignOut=false;
+const verified={status:'ready',message:'Verified',user:{id:'test-user'},role:'owner',members:[{id:'private-test',name:'Fictional private record',role:'Member',gen:0,parents:[]}]};
+const empty=status=>({status,message:'Access not verified',members:[],user:null});
+const repository={
+ async load(){if(deferred)return deferred;return mode==='ready'?verified:empty(mode)},
+ subscribe(cb){notify=cb;return ()=>{}},cancel(){},
+ async signIn(){mode='ready';return true},
+ async signOut(){mode='signed-out';return !failedSignOut}
+};
+await act(async()=>root.render(<App key="qa" repository={repository}/>));
+assert(!q('[data-person]'));assert.match(q('.auth-card').textContent,/Access not verified/);
+mode='ready';await click(qa('.auth-card button').find(b=>b.textContent==='Retry access check'));
+assert(q('[data-person="private-test"]'));assert.match(q('.topbar').textContent,/Private QA/);
+await click(q('[aria-label="View profile Fictional private record"]'));assert(!q('.profile-extras'));await click(q('[aria-label="Close profile"]'));
+let finish;
+deferred=new Promise(resolve=>finish=resolve);
+await act(async()=>{notify({event:'TOKEN_REFRESHED',identity:'test-user'});await new Promise(r=>setTimeout(r,5))});
+assert(!q('[data-person]'),'old snapshot hidden while re-verifying');
+await act(async()=>notify({event:'SIGNED_OUT',identity:null}));
+await act(async()=>finish(verified));assert(!q('[data-person]'),'stale response cannot restore signed-out records');
+assert(q('input[name="email"]'));
+deferred=null;mode='ready';
+await act(async()=>{notify({event:'SIGNED_IN',identity:'test-user'});await new Promise(r=>setTimeout(r,5))});
+assert(q('[data-person="private-test"]'));
+failedSignOut=true;await click(qa('.top-actions button').find(b=>b.textContent==='Sign out'));
+assert(!q('[data-person]'));assert(!q('input[name="email"]'));assert.match(q('.auth-card').textContent,/Could not confirm sign-out/);
+await act(async()=>{notify({event:'TOKEN_REFRESHED',identity:'test-user'});await new Promise(r=>setTimeout(r,5))});assert(!q('[data-person]'));
+failedSignOut=false;await click(qa('.auth-card button').find(b=>b.textContent==='Sign out / clear session'));assert(q('input[name="email"]'));
 await act(async()=>root.unmount());dom.window.close();
-console.log('PASS: actual React components, linked drawer, main view, full/mobile navigation, profile, educational guide and theme change.');
+console.log('PASS: actual React components, linked drawer, main view, full/mobile navigation, profile, educational guide, theme change, verified-access UI and stale/sign-out privacy.');

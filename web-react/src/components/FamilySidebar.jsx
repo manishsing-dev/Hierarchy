@@ -2,14 +2,14 @@ import {useState} from 'react';
 import {Button} from './ui/Button.jsx';
 import {Panel} from './ui/Panel.jsx';
 import {scopeName,rootScope} from '../domain/familyGraph.js';
-export function FamilySidebar({members,navigation,mobile,onClose}){
+export function FamilySidebar({members,navigation,mobile,onClose,preview=true}){
  const [query,setQuery]=useState('');
  const byId=new Map(members.map(p=>[p.id,p]));
  const entries=[...navigation.primary.portals.values()].flat();
  const matching=members.filter(p=>(p.name+' '+(p.role||'')).toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>a.gen-b.gen||a.name.localeCompare(b.name));
  return <Panel as="aside" className="family-sidebar" aria-label="Family views">
   <div className="section-heading"><div><span className="eyebrow">CONNECTED TREES</span><h2>Families</h2></div><Button variant="glass" aria-label="Close families" onClick={onClose}>×</Button></div>
-  <div className="family-current"><strong>{scopeName(members,navigation.main.scope)}</strong><small>{navigation.primary.visible.size} of {members.length} people · fictional preview</small></div>
+  <div className="family-current"><strong>{scopeName(members,navigation.main.scope)}</strong><small>{navigation.primary.visible.size} of {members.length} people · {preview?'fictional preview':'private read-only QA'}</small></div>
   <Button variant="accent" onClick={navigation.home}>⌂ Main family</Button>
   <Button onClick={navigation.all}>⌘ All relatives</Button>
   <Button onClick={navigation.back} disabled={!navigation.canBack}>‹ Previous tree</Button>

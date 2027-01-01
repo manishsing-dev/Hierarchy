@@ -3,7 +3,7 @@ import {Button} from './ui/Button.jsx';
 import {Panel} from './ui/Panel.jsx';
 import {colorFor,initials,years} from '../domain/colors.js';
 import {ProfileExtras} from './ProfileExtras.jsx';
-export function ProfilePanel({person,members,onClose,onLocate}){
+export function ProfilePanel({person,members,onClose,onLocate,preview=true}){
  const closeRef=useRef(null);
  useEffect(()=>{if(person)closeRef.current?.focus()},[person]);
  if(!person)return null;
@@ -14,8 +14,8 @@ export function ProfilePanel({person,members,onClose,onLocate}){
    <header className="profile-portrait" style={{'--card-tint':colorFor(person.id)}}>{initials(person.name)}</header>
    <h2>{person.name}</h2><p className="muted">{person.role||'Member'} · Generation {person.gen+1} {years(person)}</p>
    <h3>Recorded relatives</h3>{related.map(p=><Button key={p.id} className="family-option" onClick={()=>onLocate(p.id)}>{p.name} ↗</Button>)}
-   <ProfileExtras key={person.id} person={person}/>
-   <p className="muted">Read-only migration preview. Editing, authentication and uploads remain in the live original.</p>
+   {preview&&<ProfileExtras key={person.id} person={person}/>}
+   <p className="muted">{preview?'Read-only migration preview. Editing, authentication and uploads remain in the live original.':'Private read-only test. Editing and uploads remain in the live original.'}</p>
   </Panel>
  </div>;
 }
