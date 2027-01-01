@@ -130,6 +130,30 @@
       &&!core.every(id=>project(graph,{roots}).has(id)))roots=core;
   return repairedHomeRoots(graph,roots,eligible);
  }
+// Secondary household cards remain visible on an explicitly opened family.
+// A recorded partner can have children whose only parent edge points to them.
+// Include those actual cards and reciprocal partners, but never re-root or
+// recurse into the other family's descendants or ancestors.
+function retainSecondaryCards(graph,scope,visible){
+ if(!scope||scope.main||scope.connection||scope.overview||scope.linkKey?.startsWith('partner:'))return;
+ const stops=new Set(scope.stopAt||[]);
+ if((scope.include||[]).some(id=>!stops.has(id)))return; // other-descendant portal
+ const roots=(scope.roots||[]).filter(id=>visible.has(id)&&!stops.has(id));
+ const retained=new Set();
+ for(const id of roots){
+  const mate=graph.byId.get(id)?.spouse;
+  // Both root partners can have individually recorded children.
+  if(mate&&visible.has(mate)&&graph.byId.get(mate)?.spouse===id&&!stops.has(mate))
+   for(const child of graph.children.get(mate)||[])if(!visible.has(child)&&!(graph.children.get(id)||[]).includes(child))retained.add(child);
+ }
+ // A saved parent portal's named bridge must not vanish under other shortcuts.
+ for(const id of scope.include||[])if(stops.has(id)&&graph.byId.has(id))retained.add(id);
+ for(const id of retained){
+  visible.add(id);
+  const mate=graph.byId.get(id)?.spouse;
+  if(mate&&graph.byId.get(mate)?.spouse===id)visible.add(mate);
+ }
+}
  function scopedVisible(graph,scope,regions){
   if(scope?.main){const roots=repairedHomeRoots(graph,scope.roots,regions);scope=roots.length?{...scope,roots,stopAt:[],include:[]}:null}
   const explicit=scope?.linkKey?regions.find(r=>r.link.key===scope.linkKey):regions.find(r=>r.link.kind==='parents'&&scope?.stopAt?.includes(r.link.bridge));
@@ -143,6 +167,7 @@
    if(active&&region.exclusive.has(active.link.bridge))continue;
    for(const id of region.exclusive)visible.delete(id);
   }
+  retainSecondaryCards(graph,scope,visible);
   return visible;
  }
  function scopeForMember(members,id,linkedIds=[],anchors=[],lineage=null){
@@ -251,7 +276,7 @@
   const roots=rootsBehind(graph,targets,new Set([id])).filter(p=>p!==id);
   if(!roots.length)return null;
   const scope={roots,include:[id],stopAt:[id],linkKey:id};
-  const visible=project(graph,scope);
+  const visible=project(graph,scope);retainSecondaryCards(graph,scope,visible);
   return {kind:'parents',key:id,bridge:id,scope,count:visible.size};
  }
  function parentFamilyLink(members,id){return parentFamilyLinkForGraph(index(members),id)}

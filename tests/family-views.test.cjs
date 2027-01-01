@@ -246,3 +246,19 @@ test('focused connection follows only the exact co-parent group descendants and 
  assert.equal(module.describe(people,{...partner,connection:{kind:'partner',parents:['a','x']}}).members.length,0);
  assert.equal(module.connectionScope({kind:'parent',key:'invalid'}),null);
 });
+
+test('secondary root-partner children remain as shared cards without absorbing their other households',()=>{
+ const {parentFamilyLink}=require('../dist/family-views.js');
+ const people=[person('root',[],'root-mate'),person('root-mate',[],'root'),person('son',['root']),person('daughter',['root-mate'],'outside'),person('outside',['outside-root'],'daughter'),person('outside-root'),person('grandchild',['daughter','outside']),person('unrelated')];
+ const original=JSON.stringify(people),link=parentFamilyLink(people,'son');
+ for(const branch of [scope('root'),link.scope]){
+  const p=describe(people,branch,['son'],['son']);
+  for(const id of ['root','root-mate','son','daughter','outside'])assert(p.visible.has(id),id);
+  for(const id of ['outside-root','grandchild','unrelated'])assert(!p.visible.has(id),id);
+  assert(p.portals.get('daughter')?.some(p=>p.kind==='children'),'separate child branch remains reachable');
+ }
+ assert(!describe(people,{...scope('root'),main:true}).visible.has('daughter'),'no implicit main-lineage expansion');
+ const noReciprocal=people.map(p=>p.id==='root-mate'?{...p,spouse:null}:p);
+ assert(!describe(noReciprocal,scope('root')).visible.has('daughter'));
+ assert.equal(JSON.stringify(people),original);
+});

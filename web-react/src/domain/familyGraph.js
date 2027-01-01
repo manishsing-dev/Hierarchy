@@ -1,4 +1,5 @@
 import {connectionProjection} from './connectionFocus.js';
+import {retainSecondaryCards} from './familyBoundaryCards.js';
  function index(members){
   const byId=new Map(members.map(p=>[p.id,p])),children=new Map(members.map(p=>[p.id,[]]));
   for(const p of members)for(const parent of new Set(p.parents||[]))if(parent!==p.id&&children.has(parent))children.get(parent).push(p.id);
@@ -137,6 +138,7 @@ import {connectionProjection} from './connectionFocus.js';
    if(active&&region.exclusive.has(active.link.bridge))continue;
    for(const id of region.exclusive)visible.delete(id);
   }
+  retainSecondaryCards(graph,scope,visible);
   return visible;
  }
  function scopeForMember(members,id,linkedIds=[],anchors=[],lineage=null){
@@ -220,7 +222,7 @@ import {connectionProjection} from './connectionFocus.js';
   const roots=rootsBehind(graph,targets,new Set([id])).filter(p=>p!==id);
   if(!roots.length)return null;
   const scope={roots,include:[id],stopAt:[id],linkKey:id};
-  const visible=project(graph,scope);
+  const visible=project(graph,scope);retainSecondaryCards(graph,scope,visible);
   return {kind:'parents',key:id,bridge:id,scope,count:visible.size};
  }
  function parentFamilyLink(members,id){return parentFamilyLinkForGraph(index(members),id)}

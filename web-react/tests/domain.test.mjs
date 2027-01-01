@@ -159,3 +159,15 @@ test('focused relationship projection matches legacy, excludes other co-parent l
  assert.deepEqual(connectionProjection(people,scope.connection).members.map(p=>p.id).sort(),['a','b','grand','joint','mate']);
  assert.equal(connectionProjection(people,{kind:'partner',parents:['a','x']}).members.length,0);
 });
+
+test('secondary household cards match live web without re-rooting their other families',async()=>{
+ const {parentFamilyLink}=await import('../src/domain/familyGraph.js');
+ const p=(id,parents=[],spouse=null)=>({id,name:id,gen:0,parents,spouse});
+ const people=[p('root',[],'root-mate'),p('root-mate',[],'root'),p('son',['root']),p('daughter',['root-mate'],'outside'),p('outside',['outside-root'],'daughter'),p('outside-root'),p('grandchild',['daughter','outside']),p('unrelated')];
+ for(const scope of [rootScope(['root']),parentFamilyLink(people,'son').scope]){
+  const a=describe(people,scope,['son'],['son']),b=legacy.describe(people,scope,['son'],['son']);
+  assert.deepEqual([...a.visible],[...b.visible]);assert.deepEqual([...a.portals],[...b.portals]);
+  assert(a.visible.has('daughter'));assert(a.visible.has('outside'));assert(!a.visible.has('outside-root'));assert(!a.visible.has('grandchild'));
+  assert(a.portals.get('daughter')?.some(p=>p.kind==='children'));
+ }
+});

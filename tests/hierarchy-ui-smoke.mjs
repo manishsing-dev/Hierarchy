@@ -502,4 +502,21 @@ assert(byId('modal').hidden);assert.equal(d.querySelector('#nodes .node[data-nod
 assert.match(d.querySelector('#nodes .node[data-node="father"] .node-memorial').textContent,/In memory/);
 console.log('PASS: exact life-date picker, invalid date/order, year-only save, canonical text and memorial card.');
 console.log('PASS: actual HTML + JS DOM; mobile navigation/tools, both-parent default and opt-out, sibling choice, partnership confirmation, history, milestones and reviewed duplicate entry.');
+// Opening an ancestral family keeps the secondary child of the root partner.
+const secondaryFixture=[
+ {id:'seed',name:'Root',gen:0,parents:[],spouse:'seed-mate'},
+ {id:'seed-mate',name:'Root partner',gen:0,parents:[],spouse:'seed'},
+ {id:'first-child',name:'Primary child',gen:1,parents:['seed']},
+ {id:'secondary-child',name:'Secondary child',gen:1,parents:['seed-mate'],spouse:'other-mate'},
+ {id:'other-mate',name:'Other partner',gen:1,parents:['other-root'],spouse:'secondary-child'},
+ {id:'other-root',name:'Separate root',gen:0,parents:[]},
+ {id:'next-gen',name:'Other branch child',gen:2,parents:['secondary-child','other-mate']}
+];
+const writesAtSecondary=calls.length;
+execute("setLocked(true);setLocked(false);applyRemoteData({members:"+JSON.stringify(secondaryFixture)+"});setView('tree');familyNavigate(HierarchyFamilyViews.parentFamilyLink(members,'first-child').scope,'first-child')");
+for(const id of ['seed','seed-mate','first-child','secondary-child','other-mate'])assert(d.querySelector('#nodes article.node[data-node="'+id+'"]'),id);
+for(const id of ['other-root','next-gen'])assert(!d.querySelector('#nodes article.node[data-node="'+id+'"]'),id);
+assert(d.querySelector('#nodes article.node[data-node="secondary-child"] [data-family-kind="children"]'));
+assert.equal(calls.length,writesAtSecondary);
+console.log('PASS: linked ancestral view shows secondary child and partner cards with separate child branch, no API writes.');
 w.close();
