@@ -225,7 +225,8 @@ function mixColors(colors){const a=colors.map(rgb);return hex([0,1,2].map(i=>a.r
 function updateAppearance(){setThemeAttribute();saveAppearance();const colors=paletteColors[appearancePrefs.palette];document.documentElement.style.setProperty('--ribbon-swatch','linear-gradient(90deg,'+colors.join(',')+')');prepareConnections();updateTransform();renderInspector();if(view==='tree')wakeFlow()}
 prefersLight.addEventListener('change',()=>{if(appearancePrefs.theme==='system')updateAppearance()});
 function prepareConnections(){
-  cords=[];partnerships=[];memberSwatches=new Map();let groups=new Map();
+  cords=[];partnerships=[];memberSwatches=new Map();window.__hierarchyBrackets=[];let groups=new Map();
+  const brackets=window.__hierarchyBrackets;
   members.forEach(p=>{let ids=(p.parents||[]).filter(id=>positions[id]).sort();if(ids.length){const key=ids.join('|');if(!groups.has(key))groups.set(key,{ids,kids:[]});groups.get(key).kids.push(p.id)}});
   function addPath(a,b,path,pts,colors,phase,lit=true){
     if(route.length&&!lit)return;
@@ -242,48 +243,49 @@ function prepareConnections(){
     const pts=[];for(let i=0;i<=48;i++)pts.push(bezier({a,b,c1,c2},i/48));
     addPath(a,b,path,pts,colors,phase,lit);
   }
-  // Crisp rounded-corner architectural bracket: vertical drop -> horizontal rail -> vertical drop.
-  function orthoCord(a,railY,b,colors,phase,lit=true){
-    if(route.length&&!lit)return;
-    const dx=b.x-a.x,path=new Path2D(),pts=[];
-    if(Math.abs(dx)<1.5){
-      path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);
-      for(let i=0;i<=24;i++)pts.push({x:a.x,y:a.y+(b.y-a.y)*(i/24)});
-      addPath(a,b,path,pts,colors,phase,lit);return;
+  // Single non-overlapping architectural family bracket (stem + ONE shared rail + rounded outer corners + crisp interior drops).
+  function addFamilyBracket(stemTop,railY,kids,color,phase){
+    const path=new Path2D();
+    const xs=[stemTop.x,...kids.map(k=>k.cx)];
+    const minX=Math.min(...xs),maxX=Math.max(...xs),minY=stemTop.y,maxY=Math.max(...kids.map(k=>k.y));
+    const r=Math.max(6,Math.min(18,Math.abs(railY-stemTop.y)/2,Math.abs(kids[0].y-railY)/2));
+    // Vertical stem from parent/couple midpoint straight down to the rail.
+    path.moveTo(stemTop.x,stemTop.y);
+    path.lineTo(stemTop.x,railY);
+    if(maxX-minX<2){
+      path.lineTo(kids[0].cx,kids[0].y);
+    }else{
+      const leftCorner=kids.find(k=>Math.abs(k.cx-minX)<1&&Math.abs(k.cx-stemTop.x)>r);
+      const rightCorner=kids.find(k=>Math.abs(k.cx-maxX)<1&&Math.abs(k.cx-stemTop.x)>r);
+      const railStart=leftCorner?minX+r:minX;
+      const railEnd=rightCorner?maxX-r:maxX;
+      // Single continuous horizontal rail segment — NEVER stroked more than once.
+      path.moveTo(railStart,railY);
+      path.lineTo(railEnd,railY);
+      if(leftCorner){
+        path.moveTo(minX+r,railY);
+        path.quadraticCurveTo(minX,railY,minX,railY+r);
+        path.lineTo(leftCorner.cx,leftCorner.y);
+      }
+      if(rightCorner){
+        path.moveTo(maxX-r,railY);
+        path.quadraticCurveTo(maxX,railY,maxX,railY+r);
+        path.lineTo(rightCorner.cx,rightCorner.y);
+      }
+      for(const k of kids){
+        if(k===leftCorner||k===rightCorner)continue;
+        if(Math.abs(k.cx-stemTop.x)<1){path.moveTo(k.cx,railY);path.lineTo(k.cx,k.y)}
+        else{path.moveTo(k.cx,railY);path.lineTo(k.cx,k.y)}
+      }
     }
-    const dir=Math.sign(dx);
-    const quad=(p0,cp,p1,t)=>{const u=1-t;return {x:u*u*p0.x+2*u*t*cp.x+t*t*p1.x,y:u*u*p0.y+2*u*t*cp.y+t*t*p1.y}};
-    if(Math.abs(railY-a.y)<1.5){
-      const r=Math.max(4,Math.min(20,Math.abs(dx)/2,Math.abs(b.y-railY)/2));
-      const q3={x:b.x-dir*r,y:railY},q4={x:b.x,y:railY+r};
-      path.moveTo(a.x,a.y);
-      path.lineTo(q3.x,q3.y);
-      path.quadraticCurveTo(b.x,railY,q4.x,q4.y);
-      path.lineTo(b.x,b.y);
-      for(let i=0;i<=16;i++)pts.push({x:a.x+(q3.x-a.x)*(i/16),y:railY});
-      for(let i=1;i<=8;i++)pts.push(quad(q3,{x:b.x,y:railY},q4,i/8));
-      for(let i=1;i<=12;i++)pts.push({x:b.x,y:q4.y+(b.y-q4.y)*(i/12)});
-      addPath(a,b,path,pts,colors,phase,lit);return;
+    const col=adaptColor(color);
+    brackets.push({path,color:col,phase,minX,maxX,minY,maxY,stemTop,railY});
+    // Also register lightweight segment metadata for hit/trace consumers.
+    for(const k of kids){
+      const sp=new Path2D();sp.moveTo(stemTop.x,stemTop.y);sp.lineTo(stemTop.x,railY);sp.lineTo(k.cx,railY);sp.lineTo(k.cx,k.y);
+      const pts=[{x:stemTop.x,y:stemTop.y},{x:stemTop.x,y:railY},{x:k.cx,y:railY},{x:k.cx,y:k.y}];
+      addPath(stemTop,{x:k.cx,y:k.y},sp,pts,[color,color],phase,true);
     }
-    const r=Math.max(4,Math.min(20,Math.abs(dx)/2,Math.abs(railY-a.y)/2,Math.abs(b.y-railY)/2));
-    const q1={x:a.x,y:railY-r},q2={x:a.x+dir*r,y:railY},q3={x:b.x-dir*r,y:railY},q4={x:b.x,y:railY+r};
-    path.moveTo(a.x,a.y);
-    path.lineTo(q1.x,q1.y);
-    path.quadraticCurveTo(a.x,railY,q2.x,q2.y);
-    path.lineTo(q3.x,q3.y);
-    path.quadraticCurveTo(b.x,railY,q4.x,q4.y);
-    path.lineTo(b.x,b.y);
-    for(let i=0;i<=10;i++)pts.push({x:a.x,y:a.y+(q1.y-a.y)*(i/10)});
-    for(let i=1;i<=8;i++)pts.push(quad(q1,{x:a.x,y:railY},q2,i/8));
-    for(let i=1;i<=14;i++)pts.push({x:q2.x+(q3.x-q2.x)*(i/14),y:railY});
-    for(let i=1;i<=8;i++)pts.push(quad(q3,{x:b.x,y:railY},q4,i/8));
-    for(let i=1;i<=10;i++)pts.push({x:b.x,y:q4.y+(b.y-q4.y)*(i/10)});
-    addPath(a,b,path,pts,colors,phase,lit);
-  }
-  function pushBracketLine(a,b,colors,phase){
-    const path=new Path2D();path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);
-    const pts=[];for(let i=0;i<=12;i++)pts.push({x:a.x+(b.x-a.x)*(i/12),y:a.y+(b.y-a.y)*(i/12)});
-    addPath(a,b,path,pts,colors,phase,true);
   }
   if(route.length>1){
     route.slice(1).forEach((hop,i)=>{
@@ -297,7 +299,6 @@ function prepareConnections(){
   }
   const branchPalette=paletteColors[appearancePrefs.palette]||paletteColors.rainbow;
   let n=0;
-  // Sort family groups left-to-right per generation so branch colors stay harmonious and distinct.
   const orderedGroups=[...groups.values()].map(g=>{
     const ps=g.ids.map(id=>positions[id]).filter(Boolean).sort((a,b)=>a.cx-b.cx);
     const ks=g.kids.map(id=>positions[id]).filter(Boolean).sort((a,b)=>a.cx-b.cx);
@@ -314,19 +315,17 @@ function prepareConnections(){
       ps.forEach(p=>ks.forEach(k=>cord({x:p.cx,y:p.y+p.h},{x:k.cx,y:k.y},[branchColor,branchColor],n*.3)));
     }else if(bridged){
       const bridge={x:(ps[0].x+ps[0].w+ps[1].x)/2,y:ps[0].cy};
-      if(ks.length===1){
-        orthoCord(bridge,railY,{x:ks[0].cx,y:ks[0].y},[branchColor,branchColor],n*.35);
-      }else{
-        // Clean T-bracket: single vertical stem from couple midpoint -> dead-flat rail with rounded drops to each child.
-        pushBracketLine(bridge,{x:bridge.x,y:railY},[branchColor,branchColor],n*.35);
-        ks.forEach(k=>orthoCord({x:bridge.x,y:railY},railY,{x:k.cx,y:k.y},[branchColor,branchColor],n*.4));
-      }
+      addFamilyBracket(bridge,railY,ks,branchColor,n*.35);
     }else if(ps.length===1){
-      ks.forEach(k=>orthoCord({x:ps[0].cx,y:ps[0].y+ps[0].h},railY,{x:k.cx,y:k.y},[branchColor,branchColor],n*.35));
+      addFamilyBracket({x:ps[0].cx,y:ps[0].y+ps[0].h},railY,ks,branchColor,n*.35);
     }else{
       const midX=(ps[0].cx+ps[ps.length-1].cx)/2;
-      ps.forEach(p=>orthoCord({x:p.cx,y:p.y+p.h},py+gap*.36,{x:midX,y:railY},[branchColor,branchColor],n*.35));
-      ks.forEach(k=>orthoCord({x:midX,y:railY},railY,{x:k.cx,y:k.y},[branchColor,branchColor],n*.4));
+      const pRail=py+gap*.30;
+      const upPath=new Path2D();
+      upPath.moveTo(ps[0].cx,pRail);upPath.lineTo(ps[ps.length-1].cx,pRail);
+      for(const p of ps){upPath.moveTo(p.cx,p.y+p.h);upPath.lineTo(p.cx,pRail)}
+      brackets.push({path:upPath,color:adaptColor(branchColor),phase:n*.3,minX:ps[0].cx,maxX:ps[ps.length-1].cx,minY:py,maxY:pRail});
+      addFamilyBracket({x:midX,y:pRail},py+gap*.58,ks,branchColor,n*.4);
     }
     n++;
   });
@@ -346,15 +345,20 @@ function drawBase(){
   const light=activeTheme()==='light';
   visibleCords=cords.filter(c=>c.maxX>=left&&c.minX<=right&&c.maxY>=top&&c.minY<=bottom);
   visiblePartners=partnerships.filter(p=>p.x2>=left&&p.x1<=right&&p.y>=top&&p.y<=bottom);
-  // Crisp soft halo underneath architectural brackets (zero overlapping seam knots).
-  for(const c of visibleCords){
-    ctx.strokeStyle=c.colors[0];ctx.lineWidth=11;ctx.globalAlpha=light?.07:.13;ctx.stroke(c.path);
+  const items=(!route.length&&window.__hierarchyBrackets?.length)?window.__hierarchyBrackets.filter(b=>b.maxX>=left&&b.minX<=right&&b.maxY>=top&&b.minY<=bottom):null;
+  // Single-pass ambient halo — 100% uniform opacity, zero stacked darker rails or seams.
+  if(items){
+    ctx.lineWidth=light?7:10;ctx.globalAlpha=light?.09:.15;
+    for(const b of items){ctx.strokeStyle=b.color;ctx.stroke(b.path)}
+  }else{
+    ctx.lineWidth=10;ctx.globalAlpha=light?.08:.14;
+    for(const c of visibleCords){ctx.strokeStyle=c.colors[0];ctx.stroke(c.path)}
   }
   ctx.globalAlpha=1;
-  // Clean solid horizontal partner bridge — zero double-ring icon, exact color match to its family stem.
+  // Crisp horizontal partner bridge matching its family branch exactly.
   for(const p of visiblePartners){
-    ctx.strokeStyle=p.colors[0];ctx.lineWidth=10;ctx.globalAlpha=light?.07:.13;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
-    ctx.lineWidth=4;ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
+    ctx.strokeStyle=p.colors[0];ctx.lineWidth=light?7:10;ctx.globalAlpha=light?.09:.15;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
+    ctx.lineWidth=light?3.2:3.6;ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
   }
 }
 function bezier(c,t){const u=1-t;return {x:u*u*u*c.a.x+3*u*u*t*c.c1.x+3*u*t*t*c.c2.x+t*t*t*c.b.x,y:u*u*u*c.a.y+3*u*u*t*c.c1.y+3*u*t*t*c.c2.y+t*t*t*c.b.y}}
@@ -371,11 +375,15 @@ function ribbonGradient(ctx,c,now){
 let lastFlowPaint=0;
 function paintFlow(now){
   if(view!=='tree'||document.hidden||!setupCanvases())return;
-  const motion=!reduceMotion.matches;
-  lastFlowPaint=now;const t=motion?now:0,ctx=screenContext('flowCanvas');
+  const ctx=screenContext('flowCanvas'),light=activeTheme()==='light';
   ctx.globalAlpha=1;
-  ctx.lineWidth=4;
-  for(const c of visibleCords){ctx.strokeStyle=c.colors[0]===c.colors[1]&&reduceMotion.matches?c.colors[0]:ribbonGradient(ctx,c,t);ctx.stroke(c.path)}
+  ctx.lineWidth=light?3.2:3.6;
+  if(!route.length&&window.__hierarchyBrackets?.length){
+    for(const b of window.__hierarchyBrackets){ctx.strokeStyle=b.color;ctx.stroke(b.path)}
+  }else{
+    const motion=!reduceMotion.matches,t=motion?now:0;
+    for(const c of visibleCords){ctx.strokeStyle=c.colors[0]===c.colors[1]?c.colors[0]:ribbonGradient(ctx,c,t);ctx.stroke(c.path)}
+  }
   animateTrace(ctx,now);
 }
 function drawFlow(now){flowFrame=0;if(view!=='tree'||document.hidden||document.body.classList.contains('picker-open'))return;if(!baseFrame&&!(tourFrame&&flight)&&now-lastFlowPaint>8&&(!mobile()||now-lastFlowPaint>=28))paintFlow(now);if(!reduceMotion.matches)flowFrame=requestAnimationFrame(drawFlow)}
