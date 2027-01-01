@@ -105,7 +105,7 @@ function stats(){const gs=gens();if($('stats')){const items=[['◉',members.leng
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let cords=[],partnerships=[],cameraFrame=0,flowFrame=0,baseFrame=0,inertiaFrame=0,visibleCords=[],visiblePartners=[],canvasW=0,canvasH=0,canvasDpr=1,memberSwatches=new Map();
 function layout(){
-  cancelCamera();const projection=refreshFamilyProjection(),visibleMembers=projection.members,gs=[...new Set(visibleMembers.map(m=>m.gen))].sort((a,b)=>a-b),empty=$('emptyTree');
+  closeMemberActions(false);cancelCamera();const projection=refreshFamilyProjection(),visibleMembers=projection.members,gs=[...new Set(visibleMembers.map(m=>m.gen))].sort((a,b)=>a-b),empty=$('emptyTree');
   if(!visibleMembers.length){
     positions={};cords=[];partnerships=[];$('nodes').innerHTML='';stageW=880;stageH=600;$('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
     if(empty)empty.hidden=false;
@@ -248,7 +248,7 @@ function layout(){
         const extraBits='<div class="node-expand-row"><span class="node-role-pill">'+esc(roleLabel)+'</span>'+(fullDates?'<span class="node-full-dates">'+esc(fullDates)+'</span>':'')+'</div>'+(loc?'<p class="node-extra-line">⌖ '+esc(loc)+'</p>':'')+(bio?'<p class="node-extra-bio">'+esc(bio)+'</p>':'');
         html+='<article class="node gen-'+g+(isSel?' selected':'')+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+W+'px;height:'+H+'px;--card-h:'+H+'px">'
           +'<div class="node-shell">'
-            +'<div class="node-photo-box">'+familyPortalMarkup(p.id)
+            +'<div class="node-photo-box">'+familyPortalMarkup(p.id)+'<button type="button" class="node-action-trigger" data-member-menu="'+esc(p.id)+'" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for '+esc(p.name)+'">⋯</button>'
               +(isSel?'<i class="node-dot"></i>':'')
               +'<div class="portrait-slot"></div>'
               +'<div class="node-scrim" aria-hidden="true"></div>'
@@ -477,6 +477,58 @@ function select(id,openDetails=false,center=true){
   else{renderInspector();$('inspector').classList.add('open');$('inspector').setAttribute('aria-hidden','false');$('inspector').scrollTop=0}
  }else if($('inspector').classList.contains('open')){renderInspector();$('inspector').scrollTop=0}
 }
+// Card action menu: only shortcuts to existing authorized workflows. No writes on opening.
+let memberActionTarget=null,memberActionInvoker=null;
+function closeMemberActions(restoreFocus=true){
+ const menu=$('memberActions');
+ if(!menu||menu.hidden)return;
+ menu.hidden=true;
+ $('memberActionsHeading').textContent='';$('memberActionsList').replaceChildren();
+ memberActionInvoker?.setAttribute('aria-expanded','false');
+ const previous=memberActionInvoker;memberActionTarget=null;memberActionInvoker=null;
+ if(restoreFocus&&previous?.isConnected)previous.focus();
+}
+function memberActionEntries(person){
+ const owner=cloud?.isOwner?.(),canChange=!!cloud?.canContribute?.();
+ const entries=[['profile','Open profile','↗'],['focus','Focus person','◎'],['family','View this family','⌘']];
+ if(canChange){
+  entries.push(['connect',owner?'Add relative':'Request connection','＋'],['edit',owner?'Edit profile':'Request edit','✎'],['photo',owner?(person.photoPath||safePhotoUrl(person.photoUrl)?'Replace portrait':'Add portrait'):'Request portrait','▧'],['partnerships','Partnerships & shared children','♧']);
+  if(owner)entries.push(['appearance','Connection color','◐']);
+  entries.push(['delete',owner?'Delete member…':'Request removal…','×']);
+ }
+ return entries;
+}
+function openMemberActions(id,x,y,invoker){
+ const person=get(id),menu=$('memberActions');
+ if(!person||!positions[id]||view!=='tree'||!$('modal').hidden||!$('picker').hidden||route.length||!cloud?.canView?.())return false;
+ closeMemberActions(false);
+ memberActionTarget=id;memberActionInvoker=invoker;
+ memberActionInvoker?.setAttribute('aria-expanded','true');
+ $('memberActionsHeading').textContent=person.name;
+ $('memberActionsList').innerHTML=memberActionEntries(person).map(([key,label,icon])=>'<button type="button" role="menuitem" data-member-action="'+key+'" class="member-action-item'+(key==='delete'?' member-action-danger':'')+'"><span aria-hidden="true">'+esc(icon)+'</span><span>'+esc(label)+'</span></button>').join('');
+ menu.hidden=false;
+ const box=menu.getBoundingClientRect(),margin=8,vw=document.documentElement.clientWidth||window.innerWidth,vh=document.documentElement.clientHeight||window.innerHeight;
+ const w=box.width||220,h=box.height||280;
+ menu.style.left=Math.round(Math.max(margin,Math.min(Number.isFinite(x)?x:margin,vw-w-margin)))+'px';
+ menu.style.top=Math.round(Math.max(margin,Math.min(Number.isFinite(y)?y:margin,vh-h-margin)))+'px';
+ menu.querySelector('[role="menuitem"]')?.focus();
+ return true;
+}
+function handleMemberAction(key){
+ const id=memberActionTarget,person=get(id);
+ if(!person||!cloud?.canView?.()||!memberActionEntries(person).some(([action])=>action===key)){closeMemberActions();return}
+ closeMemberActions();
+ // All edit/save/remove paths remain in the existing forms and their user confirmations.
+ if(key==='profile')select(id,true,false);
+ else if(key==='focus')select(id,false,true);
+ else if(key==='family')familyNavigate({roots:[id],include:[],stopAt:[]},id);
+ else if(key==='connect')quickConnect(id);
+ else if(key==='partnerships')openPartnerships(id);
+ else if(key==='appearance')showAppearance(id);
+ else if(key==='edit')editMember(id);
+ else if(key==='photo'){editMember(id);$('photo')?.click()}
+ else if(key==='delete'){editMember(id,{menuDelete:true});$('deleteMember')?.click()}
+}
 function info(icon,label,value){return '<div class="info-row"><span class="info-icon">'+icon+'</span><div><strong>'+esc(label)+'</strong><p>'+esc(value||'Not added')+'</p></div></div>'}
 function profileContent(p,tab=profileTab,withTabs=true){
  const rel=related(p),owner=cloud?.isOwner?.();
@@ -495,7 +547,7 @@ function renderInspector(){
  $('closeInspectorBtn').onclick=closeInspector;
 }
 function showProfile(id){let p=get(id);if(!p)return;openModal(p.name,profileContent(p,'Details',false),'profile')}
-function setView(v,render=true){endPath();closeInspector();view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('treeView').hidden=v!=='tree';$('otherView').hidden=v==='tree';if(v==='tree'){if(render){layout();requestAnimationFrame(initialFit)}}else{cancelCamera();cancelAnimationFrame(flowFrame);flowFrame=0;renderView()}}
+function setView(v,render=true){closeMemberActions(false);endPath();closeInspector();view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('treeView').hidden=v!=='tree';$('otherView').hidden=v==='tree';if(v==='tree'){if(render){layout();requestAnimationFrame(initialFit)}}else{cancelCamera();cancelAnimationFrame(flowFrame);flowFrame=0;renderView()}}
 function renderView(){
  if(view==='admin'){renderAdminView();return}
  let el=$('otherView'),owner=cloud?.isOwner?.(),title={members:'Members',relations:'Connections',timeline:'Timeline',gallery:'Gallery'}[view],desc={members:'Explore and manage every person in your Hierarchy.',relations:'See how everyone connects across generations.',timeline:'Follow milestones across your records.',gallery:'Portraits stored privately in Supabase Storage.'}[view];
@@ -584,7 +636,7 @@ function setFieldError(el,msg=''){
  el.setAttribute('aria-invalid',invalid?'true':'false');
  linkFieldError(el,invalid);
 }
-function openModal(title,html,type=''){clearEditPortraitPreview();modalBeforeClose=null;lastFocus=document.activeElement;modalType=type;const card=document.querySelector('.modal-card');if(card){card.dataset.modalType=type||'default';card.scrollTop=0}$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modal').hidden=false;$('closeModal').focus()}
+function openModal(title,html,type=''){closeMemberActions(false);clearEditPortraitPreview();modalBeforeClose=null;lastFocus=document.activeElement;modalType=type;const card=document.querySelector('.modal-card');if(card){card.dataset.modalType=type||'default';card.scrollTop=0}$('modalTitle').textContent=title;$('modalBody').innerHTML=html;$('modal').hidden=false;$('closeModal').focus()}
 function closeModal(force=false){if(force!==true&&typeof modalBeforeClose==='function'&&modalBeforeClose()===false)return;modalBeforeClose=null;clearEditPortraitPreview();$('modal').hidden=true;modalType='';const card=document.querySelector('.modal-card');if(card)delete card.dataset.modalType;lastFocus?.focus?.();if(pendingRemote&&!route.length){const next=pendingRemote;pendingRemote=null;applyRemoteData(next)}}
 function search(){openModal('Find a member','<input id="searchInput" class="field" type="search" placeholder="Name or role" style="width:100%" aria-label="Search members"><div class="search-results" id="searchResults"></div>','search');function results(){let q=$('searchInput').value.toLowerCase();$('searchResults').innerHTML=members.filter(p=>(p.name+' '+p.role).toLowerCase().includes(q)).map(p=>'<button data-jump="'+esc(p.id)+'">'+avatar(p)+'<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.role)+'</small></div></button>').join('')||'<p class="modal-note">'+(members.length?'No matching members.':'No members added yet.')+'</p>'}$('searchInput').oninput=results;results();$('searchInput').focus()}
 const connections={
@@ -701,7 +753,7 @@ function setLocked(locked){
  if(gate)gate.hidden=!locked;
  if(app)app.hidden=locked;
  if(locked){
-  members=[];selected=null;positions={};familyScope=null;familyTrail=[];familyProjection=null;$('familySearch').value='';$('familyChoices').replaceChildren();$('familyLinks').replaceChildren();$('familyCurrent').textContent='All relatives';$('familyCount').textContent='';$('familyViewStatus').textContent='';$('familyViewStatus').hidden=true;$('familyReturn').hidden=true;
+  closeMemberActions(false);members=[];selected=null;positions={};familyScope=null;familyTrail=[];familyProjection=null;$('familySearch').value='';$('familyChoices').replaceChildren();$('familyLinks').replaceChildren();$('familyCurrent').textContent='All relatives';$('familyCount').textContent='';$('familyViewStatus').textContent='';$('familyViewStatus').hidden=true;$('familyReturn').hidden=true;
   closeInspector();
   if(typeof endPath==='function')endPath();
  }
@@ -1230,7 +1282,7 @@ function editMember(id,prefill=null){
   if(!requireEditor('delete members'))return;
   if(!owner){
    const note=$('submitterNote')?.value||'';
-   if(!confirm('Ask the owner to remove '+p.name+' from Hierarchy?'))return;
+   if(!confirm('Ask the owner to remove '+p.name+' from Hierarchy?')){if(prefill?.menuDelete)closeModal(true);return}
    $('deleteMember').disabled=true;
    try{
     await cloud.submitChangeRequest({action:'delete_member',targetMemberId:id,payload:{name:p.name,role:p.role,gen:p.gen},note});
@@ -1238,7 +1290,7 @@ function editMember(id,prefill=null){
    }catch(err){$('deleteMember').disabled=false;showBanner(err.message||'Could not submit request.')}
    return;
   }
-  if(!confirm('Delete '+p.name+' and their connections permanently from Supabase?'))return;
+  if(!confirm('Delete '+p.name+' and their connections permanently from Supabase?')){if(prefill?.menuDelete)closeModal(true);return}
   $('deleteMember').disabled=true;
   try{
    const fresh=await cloud.deleteMember(id,p.photoPath);
@@ -1574,6 +1626,45 @@ viewport.addEventListener('click',e=>{if(!dragMoved&&!route.length&&!e.target.cl
 document.addEventListener('click',e=>{let btn=e.target.closest('button');if(!btn)return;if(btn.dataset.view)setView(btn.dataset.view);else if(btn.dataset.openProfile&&!dragMoved)select(btn.dataset.openProfile,true,false);else if(btn.dataset.node&&!dragMoved){const id=btn.dataset.node,already=selected===id&&btn.closest('.node')?.classList.contains('selected');if(mobile()&&!already)select(id,false,true);else select(id,true,false)}else if(btn.dataset.arc&&!arcMoved){closePicker();select(btn.dataset.arc,true,true)}else if(btn.dataset.jump){if(!$('modal').hidden)closeModal();select(btn.dataset.jump,true,true)}else if(btn.hasAttribute('data-appearance'))showAppearance(btn.dataset.appearance||selected);else if(btn.dataset.connect)quickConnect(btn.dataset.connect);else if(btn.dataset.partnership)openPartnerships(btn.dataset.partnership);else if(btn.dataset.edit)editMember(btn.dataset.edit);else if(btn.dataset.tab){profileTab=btn.dataset.tab;renderInspector()}else if(btn.dataset.gallery){let p=get(btn.dataset.gallery);openModal(p.name,'<div class="gallery-item">'+avatar(p)+'</div><button class="edit-btn" data-jump="'+esc(p.id)+'">View in tree</button>','gallery')}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('modal').hidden)closeModal();else if(!$('picker').hidden)closePicker();else if(selected||$('inspector').classList.contains('open'))closeInspector()}if(!$('picker').hidden&&members.length){if(e.key==='ArrowRight'){e.preventDefault();turn(1)}if(e.key==='ArrowLeft'){e.preventDefault();turn(-1)}if(e.key==='Enter'&&e.target===$('pickerClose')){e.preventDefault();select(members[pickerIndex].id,true,true);closePicker()}}});
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(!$('app').hidden&&view==='tree')route.length?showStep(true):initialFit();if(!$('picker').hidden&&members.length)renderArc()},100)});
+const memberActions=$('memberActions');
+viewport.addEventListener('contextmenu',e=>{
+ const card=e.target.closest('.node[data-node]');
+ if(!card){closeMemberActions(false);return}
+ const opener=card.querySelector('[data-member-menu]');
+ if(openMemberActions(card.dataset.node,e.clientX,e.clientY,opener))e.preventDefault();
+});
+viewport.addEventListener('keydown',e=>{
+ if(e.key!=='ContextMenu'&&!(e.shiftKey&&e.key==='F10'))return;
+ const card=e.target.closest('.node[data-node]');if(!card)return;
+ const opener=card.querySelector('[data-member-menu]'),box=(opener||card).getBoundingClientRect();
+ if(openMemberActions(card.dataset.node,box.left,box.bottom,opener)){e.preventDefault();e.stopPropagation()}
+});
+document.addEventListener('click',e=>{
+ const opener=e.target.closest('[data-member-menu]');
+ if(opener){
+  if(dragMoved)return;
+  if(memberActionTarget===opener.dataset.memberMenu&&!memberActions.hidden){closeMemberActions();return}
+  const box=opener.getBoundingClientRect();
+  openMemberActions(opener.dataset.memberMenu,box.left,box.bottom,opener);
+  return;
+ }
+ const action=e.target.closest('[data-member-action]');
+ if(action&&memberActions.contains(action))handleMemberAction(action.dataset.memberAction);
+});
+memberActions.addEventListener('keydown',e=>{
+ const items=[...memberActions.querySelectorAll('[role="menuitem"]')],index=items.indexOf(document.activeElement);
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeMemberActions();return}
+ if(e.key==='Tab'){closeMemberActions();return}
+ if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key)||!items.length)return;
+ e.preventDefault();e.stopPropagation();
+ const next=e.key==='Home'?0:e.key==='End'?items.length-1:e.key==='ArrowDown'?(index+1)%items.length:(index-1+items.length)%items.length;
+ items[next].focus();
+});
+document.addEventListener('pointerdown',e=>{
+ if(!memberActions.hidden&&!memberActions.contains(e.target)&&!e.target.closest('[data-member-menu]'))closeMemberActions(false);
+},true);
+viewport.addEventListener('wheel',()=>closeMemberActions(false),{passive:true});
+window.addEventListener('resize',()=>closeMemberActions(false));
 $('familyToggle').onclick=()=>setFamilySidebar($('familySidebar').hidden,true);
 $('familyClose').onclick=()=>setFamilySidebar(false,true);
 $('familySearch').oninput=renderFamilySidebar;
