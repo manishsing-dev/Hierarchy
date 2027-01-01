@@ -11,7 +11,7 @@ export function FamilySidebar({members,navigation,mobile,onClose,preview=true}){
   <div className="section-heading"><div><span className="eyebrow">CONNECTED TREES</span><h2>Families</h2></div><Button variant="glass" aria-label="Close families" onClick={onClose}>×</Button></div>
   <div className="family-current"><strong>{scopeName(members,navigation.main.scope)}</strong><small>{navigation.primary.visible.size} of {members.length} people · {preview?'fictional preview':'private read-only QA'}</small></div>
   <Button variant="accent" onClick={navigation.home}>⌂ Main family</Button>
-  <Button onClick={navigation.all}>⌘ All relatives</Button>
+  <Button onClick={navigation.all}>{navigation.links.length?'⌘ Main canvas':'⌘ All relatives'}</Button>
   <Button onClick={navigation.back} disabled={!navigation.canBack}>‹ Previous tree</Button>
   <Button onClick={navigation.setHome} disabled={!navigation.main.scope||!!navigation.main.scope.include?.length}>★ Set as main family</Button>
   <h3>Open linked family</h3>

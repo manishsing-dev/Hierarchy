@@ -60,3 +60,57 @@ test('explicit parent family link from All relatives uses one shared member and 
  assert(paternal.visible.has('self'));assert(!paternal.visible.has('MG1'));assert.equal(JSON.stringify(fixture),before);
  assert.equal(parentFamilyLink(fixture,'elsewhere'),null);assert.deepEqual(partnerHomeForLink(fixture,'aunt'),[]);
 });
+test('saved parental family is a real canvas boundary even from the default full view',()=>{
+ const {parentFamilyLink,scopeForMember}=require('../dist/family-views.js');
+ const extra=[...fixture,person('maternal-new',['MG1'])];
+ const main=describe(extra,null,['mother']);
+ for(const id of ['PG1','PG2','father','mother','self'])assert(main.visible.has(id),id);
+ for(const id of ['MG1','MG2','aunt','cousin','maternal-new'])assert(!main.visible.has(id),id);
+ assert(main.portals.get('mother').some(p=>p.kind==='parents'));
+ const maternal=describe(extra,parentFamilyLink(extra,'mother').scope,['mother']);
+ assert(maternal.visible.has('maternal-new'));assert(!maternal.visible.has('self'));assert(!maternal.visible.has('PG1'));
+ const searched=describe(extra,scopeForMember(extra,'maternal-new',['mother']),['mother']);
+ assert.equal(searched.visible.size,maternal.visible.size);
+ const root=describe(extra,scope('MG1'),['mother']);
+ assert(root.visible.has('mother'));assert(!root.visible.has('self'));
+ assert.equal(describe(extra,null,[]).visible.size,extra.length);
+});
+test('unrelated standalone people, missing links and multiple families never imply kinship',()=>{
+ const {parentFamilyLink,scopeForMember}=require('../dist/family-views.js');
+ const data=[...fixture,person('independent-parent'),person('independent-child',['independent-parent']),person('new-inlaw-root'),person('new-inlaw',['new-inlaw-root'],'uncle')].map(p=>p.id==='uncle'?{...p,spouse:'new-inlaw'}:p);
+ const original=JSON.stringify(data),links=['mother','new-inlaw','missing'];
+ const main=describe(data,scope('PG1'),links);
+ for(const id of ['self','mother','father','uncle','new-inlaw'])assert(main.visible.has(id),id);
+ for(const id of ['MG1','aunt','new-inlaw-root','elsewhere','independent-parent','independent-child'])assert(!main.visible.has(id),id);
+ const other=describe(data,scopeForMember(data,'independent-parent',links),links);
+ assert.deepEqual([...other.visible].sort(),['independent-child','independent-parent']);
+ assert(!parentFamilyLink(data,'elsewhere'));assert.equal(scopeForMember(data,'not-a-person',links),null);
+ const maternal=describe(data,scopeForMember(data,'cousin',links),links);
+ assert(maternal.visible.has('cousin'));assert(!maternal.visible.has('new-inlaw-root'));
+ const inlaw=describe(data,scopeForMember(data,'new-inlaw-root',links),links);
+ assert(inlaw.visible.has('new-inlaw-root'));assert(!inlaw.visible.has('MG1'));
+ assert.equal(JSON.stringify(data),original);
+});
+test('nested parent-family links open independently without reinserting enclosing family',()=>{
+ const {parentFamilyLink,scopeForMember}=require('../dist/family-views.js');
+ const data=[...fixture,person('nested-root'),person('nested-partner',['nested-root'],'aunt')].map(p=>p.id==='aunt'?{...p,spouse:'nested-partner'}:p);
+ const links=['mother','nested-partner'],main=describe(data,scope('PG1'),links);
+ assert(!main.visible.has('nested-root'));assert(!main.visible.has('nested-partner'));
+ const maternal=describe(data,parentFamilyLink(data,'mother').scope,links);
+ assert(maternal.visible.has('nested-partner'));assert(!maternal.visible.has('nested-root'));
+ const nested=describe(data,scopeForMember(data,'nested-root',links),links);
+ assert(nested.visible.has('nested-root'));assert(nested.visible.has('nested-partner'));assert(nested.visible.has('aunt'));assert(!nested.visible.has('MG1'));assert(!nested.visible.has('self'));
+});
+test('fifty generated separate-family fixtures preserve identity and do not absorb disconnected people',()=>{
+ const {parentFamilyLink,scopeForMember}=require('../dist/family-views.js');
+ for(let n=0;n<50;n++){
+  const people=[person('main-root'),person('main-child',['main-root'],'shared'),person('other-root'),person('shared',['other-root'],'main-child'),person('joint-child',['main-child','shared']),person('unconnected')];
+  for(let j=0;j<n;j++)people.push(person('other-'+j,[j?'other-'+(j-1):'other-root']));
+  const main=describe(people,{roots:['main-root']},['shared']);
+  assert.deepEqual([...main.visible].sort(),['joint-child','main-child','main-root','shared']);
+  const branch=describe(people,parentFamilyLink(people,'shared').scope,['shared']);
+  assert.equal(branch.visible.size,n+3);assert(!branch.visible.has('joint-child'));assert(!branch.visible.has('unconnected'));
+  assert.deepEqual([...describe(people,scopeForMember(people,'unconnected',['shared']),['shared']).visible],['unconnected']);
+  assert.equal(new Set(people.map(p=>p.id)).size,people.length);
+ }
+});

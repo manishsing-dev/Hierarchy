@@ -76,3 +76,12 @@ test('explicit linked family and possible main view match the legacy contract fo
  const link=parentFamilyLink(people,'mother');const view=describe(people,link.scope);
  assert(view.visible.has('mother'));assert(view.visible.has('father'));assert(!view.visible.has('self'));assert(!view.visible.has('pg-a'));
 });
+test('explicit links isolate default main view and linked member search in both graph engines',async()=>{
+ const {scopeForMember,parentFamilyLink}=await import('../src/domain/familyGraph.js');const people=sampleRepository.read();
+ for(const scope of [null,rootScope(['pg-a']),rootScope(['mg-a']),parentFamilyLink(people,'mother').scope]){
+  const a=describe(people,scope,['mother']),b=legacy.describe(people,scope,['mother']);
+  assert.deepEqual([...a.visible].sort(),[...b.visible].sort());
+ }
+ const main=describe(people,null,['mother']);assert(!main.visible.has('mg-a'));assert(!main.visible.has('aunt'));assert(main.visible.has('self'));
+ const branch=describe(people,scopeForMember(people,'aunt',['mother']),['mother']);assert(!branch.visible.has('self'));assert(branch.visible.has('aunt'));
+});

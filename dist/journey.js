@@ -46,14 +46,25 @@ function choosePath(){
  const b=route.at(-1)?.id||pathBetween(a,null)?.at(-1)?.id||a;
  function field(label,id,value){return '<div class="form-field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+members.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===value?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>'}
  openModal('Trace a connection','<div class="pathFields">'+field('From','fromPerson',a)+field('To','toPerson',b)+'</div><div id="pathPreview" aria-live="polite"></div>'+ (reduceMotion.matches?'':'<div class="speedLabel">Trace speed</div>'+speedControls())+'<button class="primary" id="traceNow">'+(reduceMotion.matches?'Show path':'Animate path')+'</button>','path');
- let result;
+ let result,crossesBoundary=false;
  function preview(){
   result=pathBetween($('fromPerson').value,$('toPerson').value);
   $('traceNow').disabled=result.length<2;
+  const visible=HierarchyFamilyViews.describe(members,familyScope,savedFamilyLinks).visible;
+  crossesBoundary=savedFamilyLinks.length>0&&result.some(q=>!visible.has(q.id));
+  $('traceNow').textContent=crossesBoundary?'Open destination family':reduceMotion.matches?'Show path':'Animate path';
   $('pathPreview').innerHTML=result.length<2?'<p class="modal-note">'+(result.length?'Choose two different people.':'No recorded connection yet. Add a parent or partner in Edit profile.')+'</p>':'<div class="kinTitle">'+esc(describePath(result))+'</div>'+result.map(({id,via})=>'<div class="hop">'+avatar(get(id))+'<strong>'+esc(get(id).name)+'</strong><small>'+via+'</small></div>').join('');
+  if(crossesBoundary)$('pathPreview').insertAdjacentHTML('beforeend','<p class="modal-note">This path crosses separate families. Review the steps above, then open the destination without combining canvases.</p>');
  }
  $('fromPerson').onchange=$('toPerson').onchange=preview;preview();
- $('traceNow').onclick=()=>{closeModal();if(familyScope)familyAll();route=result;step=0;showStep(true);replayTrace()};
+ $('traceNow').onclick=()=>{
+  closeModal();
+  if(crossesBoundary){select(result.at(-1).id,false,true);return}
+  if(!savedFamilyLinks.length&&familyScope)familyAll();
+  if(view!=='tree')setView('tree');
+  if(result.some(q=>!positions[q.id])){toast('Open a family to trace its visible connections.');return}
+  route=result;step=0;showStep(true);replayTrace();
+ };
 }
 function showStep(overview=false,automatic=false){
  if(!automatic)stopTour();

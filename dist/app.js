@@ -41,7 +41,7 @@ function buildFamilyUnderlay(area){
  for(const el of snapshot.querySelectorAll('[id]')){
   el.classList.add('snapshot-'+el.id);el.removeAttribute('id');
  }
- for(const el of snapshot.querySelectorAll('[data-node],[data-family-bridge],[data-member-menu],[data-family-saved],[data-family-manage]')){el.removeAttribute('data-node');el.removeAttribute('data-family-bridge');el.removeAttribute('data-member-menu');el.removeAttribute('data-family-saved');el.removeAttribute('data-family-manage')}
+ for(const el of snapshot.querySelectorAll('[data-node],[data-family-bridge],[data-member-menu],[data-family-saved],[data-family-manage],[data-family-separate]')){el.removeAttribute('data-node');el.removeAttribute('data-family-bridge');el.removeAttribute('data-member-menu');el.removeAttribute('data-family-saved');el.removeAttribute('data-family-manage');el.removeAttribute('data-family-separate')}
  const originalCanvases=area.querySelectorAll('canvas'),copies=snapshot.querySelectorAll('canvas');
  if(canvasW&&canvasH)for(let i=0;i<copies.length;i++){try{copies[i].getContext('2d')?.drawImage(originalCanvases[i],0,0)}catch{}}
  return snapshot;
@@ -80,6 +80,10 @@ function initFamilyHome(){
  if(!members.length){familyHomeKey=null;return}
  try{const saved=key&&JSON.parse(localStorage.getItem(key));if(mainRootsValid(saved)){familyHomeRoots=saved;familyHomeMode='saved'}else if(Array.isArray(saved)&&saved.length===0)familyHomeMode='all'}catch{}
  if(!familyHomeRoots.length&&familyHomeMode!=='all'){familyHomeRoots=HierarchyFamilyViews.suggestedMainRoots(members);if(familyHomeRoots.length)familyHomeMode='suggested'}
+ if(!familyHomeRoots.length&&savedFamilyLinks.length){
+  const first=savedFamilyLinks.find(id=>savedFamilyLink(id));
+  if(first){const roots=HierarchyFamilyViews.partnerHomeForLink(members,first);familyHomeRoots=roots.length?roots:[first];familyHomeMode='suggested'}
+ }
  if(familyHomeRoots.length)familyScope={roots:[...familyHomeRoots],include:[],stopAt:[]};
 }
 function isMainScope(){
@@ -100,16 +104,42 @@ function forgetMainFamily(){
  familyHomeRoots=[];familyHomeMode='all';familyAll();renderFamilySidebar();
 }
 function keepVisibleAfterSave(id,fallback){
- if(!familyScope)return {id,linked:false};
- const visible=HierarchyFamilyViews.describe(members,familyScope).visible;
+ const visible=HierarchyFamilyViews.describe(members,familyScope,savedFamilyLinks).visible;
  if(visible.has(id))return {id,linked:false};
- return {id:[fallback,selected,...familyScope.roots].find(x=>visible.has(x))||null,linked:true};
+ return {id:[fallback,selected,...(familyScope?.roots||[])].find(x=>visible.has(x))||null,linked:true};
 }
 
 function persistFamilyLinks(){
  try{if(familyHomeKey)localStorage.setItem(familyHomeKey+':links',JSON.stringify(savedFamilyLinks))}catch{toast('Family shortcuts are available for this session only.')}
 }
 function savedFamilyLink(id){return HierarchyFamilyViews.parentFamilyLink(members,id)}
+function saveFamilyBoundary(id){
+ if(!savedFamilyLink(id))return false;
+ if(!savedFamilyLinks.includes(id)){
+  if(savedFamilyLinks.length>=100){toast('Remove an old family shortcut first.');return false}
+  savedFamilyLinks.push(id);persistFamilyLinks();
+ }
+ return true;
+}
+function linkedMainScope(id){
+ const roots=HierarchyFamilyViews.partnerHomeForLink(members,id);
+ return {roots:roots.length?roots:[id],include:[],stopAt:[]};
+}
+function establishLinkedMain(id){
+ if(familyScope||!get(id))return;
+ // Explicit separation from the combined view selects the partner household or
+ // the shared person as the new main household. Unconnected people stay in Members.
+ familyScope=linkedMainScope(id);
+ familyHomeRoots=[...familyScope.roots];familyHomeMode='saved';familyHomeKey=preferredFamilyKey();
+ try{if(familyHomeKey)localStorage.setItem(familyHomeKey,JSON.stringify(familyHomeRoots))}catch{}
+}
+function separateFamilyHere(id){
+ if(!cloud?.canView?.()||!saveFamilyBoundary(id))return;
+ establishLinkedMain(id);
+ if(view==='tree'){layout();initialFit();if(positions[id])focus(id,false)}
+ toast('Separated family · click the link on this member to open it.');
+}
+
 function openSavedFamily(id){
  if(!cloud?.canView?.()||!savedFamilyLinks.includes(id))return;
  const link=savedFamilyLink(id);if(!link)return toast('Add a recorded parent before opening this family.');
@@ -123,25 +153,23 @@ function linkFamilyDialog(id){
  openModal('Link a family','<div class="linked-family-form"><div class="connect-anchor">'+avatar(p)+'<div><small>Shared family member</small><strong>'+esc(p.name)+'</strong></div></div>'+
  '<p class="modal-note">Keep the parents’ family in its own canvas, connected through this person. No duplicate records or new relationship are created.</p>'+
  (link?'<div class="linked-family-preview"><strong>'+esc(named)+'</strong><span>'+link.count+' people in this view</span><small>Ancestors: '+esc(link.scope.roots.map(r=>get(r)?.name).filter(Boolean).join(' & '))+'</small></div>'+
- '<button class="primary" id="saveFamilyLink" type="button">'+(already?'Open linked family':'Save and open linked family')+'</button>'+
- (main.length&&!familyScope?'<button class="subtle-btn" id="linkAndMain" type="button">Save link and use '+esc(main.map(r=>get(r)?.name).join(' & '))+' as my main family</button><p class="modal-note">This keeps the linked ancestors outside your main tree. All relatives remains available separately.</p>':'')+
+ '<button class="primary" id="saveFamilyLink" type="button">'+(already?'Open linked family':'Separate this family')+'</button>'+
+ (main.length&&!familyScope?'<button class="subtle-btn" id="linkAndMain" type="button">Save link and use '+esc(main.map(r=>get(r)?.name).join(' & '))+' as my main family</button><p class="modal-note">This keeps the linked ancestors outside your main tree. All people remain available in Members.</p>':'')+
  (already?'<button class="subtle-btn" id="removeSavedFamilyLink" type="button">Remove this shortcut only</button>':''):
- '<p class="modal-note">This person has no recorded parents yet. Add a parent first, then return to Link a family.</p>'+
+ '<p class="modal-note">Add a parent here. The parents’ family will stay on a separate canvas automatically.</p>'+
  (cloud?.canContribute?.()?'<button class="primary" id="linkAddParent" type="button">Add a parent</button>':''))+
  '<small class="modal-note">Saved view on this browser only. Family data and permissions are unchanged.</small></div>','linked-family');
  function save(){
-  if(!savedFamilyLink(id))return false;
-  if(!savedFamilyLinks.includes(id)){if(savedFamilyLinks.length>=100)return toast('Remove an old shortcut first.');savedFamilyLinks.push(id);persistFamilyLinks()}
-  return true;
+  return saveFamilyBoundary(id);
  }
- if($('saveFamilyLink'))$('saveFamilyLink').onclick=()=>{if(save()){closeModal();openSavedFamily(id);}};
+ if($('saveFamilyLink'))$('saveFamilyLink').onclick=()=>{if(already){closeModal();openSavedFamily(id);}else{closeModal();separateFamilyHere(id);}};
  if($('linkAndMain'))$('linkAndMain').onclick=()=>{const roots=HierarchyFamilyViews.partnerHomeForLink(members,id);if(!roots.length||!save())return;closeModal();familyNavigate({roots,include:[],stopAt:[]},id);saveMainFamily();};
  if($('removeSavedFamilyLink'))$('removeSavedFamilyLink').onclick=()=>{savedFamilyLinks=savedFamilyLinks.filter(x=>x!==id);persistFamilyLinks();closeModal();layout();toast('Shortcut removed. No family records changed.');};
- if($('linkAddParent'))$('linkAddParent').onclick=()=>quickConnect(id);
+ if($('linkAddParent'))$('linkAddParent').onclick=()=>quickConnect(id,{separateFamily:true});
 }
 
 function familyScopeName(scope){
- if(!scope)return 'All relatives';
+ if(!scope)return savedFamilyLinks.length?'Main canvas · separate families':'All relatives';
  const bridge=get(scope.include?.[0]);
  if(bridge&&scope.stopAt?.includes(bridge.id))return 'Parents’ family of '+bridge.name;
  if(bridge)return 'Other descendants of '+bridge.name;
@@ -149,8 +177,8 @@ function familyScopeName(scope){
 }
 function refreshFamilyProjection(){
  if(familyHomeRoots.length&&!mainRootsValid(familyHomeRoots)){familyHomeRoots=[];familyHomeMode='';try{if(familyHomeKey)localStorage.removeItem(familyHomeKey)}catch{}}
- let projection=HierarchyFamilyViews.describe(members,familyScope);
- if(familyScope&&!projection.valid){familyScope=null;familyTrail=[];projection=HierarchyFamilyViews.describe(members,null)}
+ let projection=HierarchyFamilyViews.describe(members,familyScope,savedFamilyLinks);
+ if(familyScope&&!projection.valid){familyScope=null;familyTrail=[];projection=HierarchyFamilyViews.describe(members,null,savedFamilyLinks)}
  if(selected&&!projection.visible.has(selected))selected=null;
  familyProjection=projection;renderFamilySidebar();
  return projection;
@@ -164,7 +192,9 @@ function familyNavigate(scope,bridge=null,remember=true){
  if(mobile()&&!$('familySidebar').hidden)setFamilySidebar(false,true);
 }
 function familyAll(){
- familyTrail=[];familyNavigate(null,null,false);
+ familyTrail=[];
+ if(savedFamilyLinks.length&&mainRootsValid(familyHomeRoots)){familyNavigate({roots:[...familyHomeRoots],include:[],stopAt:[]},null,false);return}
+ familyNavigate(null,null,false);
 }
 function familyBack(){
  if(familyDrawerState&&familyTrail.length<=familyDrawerState.trail.length+1){closeFamilyDrawer(true);return}
@@ -185,10 +215,10 @@ function renderFamilySidebar(){
  $('familyCurrent').textContent=(isMainScope()?'Main family · ':'')+familyScopeName(familyScope);
  $('familyHome').hidden=!mainRootsValid(familyHomeRoots);$('familyHome').textContent=familyHomeMode==='suggested'?'⌂ Suggested main family':'⌂ My main family';
  $('familySetMain').hidden=!familyScope||!!(familyScope.include||[]).length;$('familySetMain').textContent=isMainScope()&&familyHomeMode==='saved'?'✓ Main family saved':'★ Set as my main family';$('familySetMain').disabled=isMainScope()&&familyHomeMode==='saved';
- $('familyForget').hidden=!familyHomeRoots.length;
+ $('familyForget').hidden=!familyHomeRoots.length||savedFamilyLinks.length>0;$('familyForget').textContent=savedFamilyLinks.length?'Use main canvas on startup':'Use All relatives on startup';
  $('familyCount').textContent=projection.members.length+' of '+members.length+' people · view only';
  $('familyBack').disabled=!familyTrail.length;
- $('familyAll').setAttribute('aria-current',familyScope?'false':'page');
+ $('familyAll').textContent=savedFamilyLinks.length?'⌘ Main canvas':'⌘ All relatives';$('familyAll').setAttribute('aria-current',familyScope?'false':'page');
  const canReturn=!!familyScope||familyTrail.length>0;
  $('familyViewStatus').textContent=familyScope?projection.members.length+' of '+members.length+' people · '+(isMainScope()?'Main family · ':'')+familyScopeName(familyScope):canReturn?'All relatives · full tree':'';
  $('familyViewStatus').hidden=!canReturn;
@@ -217,8 +247,9 @@ function setFamilySidebar(open,focusInput=false){
 function familyPortalMarkup(id){
  const entries=familyProjection?.portals.get(id)||[];
  const saved=savedFamilyLinks.includes(id)&&savedFamilyLink(id)&&!(familyScope?.stopAt||[]).includes(id)&&!entries.some(p=>p.kind==='parents');
- if(!entries.length&&!saved)return '';
- return '<div class="family-portals">'+(saved?'<button type="button" class="family-portal" data-family-saved="'+esc(id)+'"><span class="family-portal-label">Linked family</span><strong class="family-portal-count">↗ Open family</strong></button>':'')+entries.map(p=>'<button type="button" class="family-portal" data-family-bridge="'+esc(id)+'" data-family-kind="'+esc(p.kind)+'" title="'+esc((p.kind==='parents'?'Open parents’ family':'Open other descendants')+' · '+p.count+' more people')+'" aria-label="'+esc('Open '+(p.kind==='parents'?'parents’ family':'other descendants')+' of '+get(id)?.name+', '+p.count+' more people')+'"><span class="family-portal-label">'+(p.kind==='parents'?'Parents’ family':'Other family')+'</span><span class="family-portal-count"><span aria-hidden="true">'+(p.kind==='parents'?'↗':'↘')+'</span> '+p.count+' linked</span></button>').join('')+'</div>';
+ const suggest=!savedFamilyLinks.includes(id)&&!!get(id)?.spouse&&(get(id)?.parents||[]).some(p=>familyProjection?.visible.has(p));
+ if(!entries.length&&!saved&&!suggest)return '';
+ return '<div class="family-portals">'+(suggest?'<button type="button" class="family-portal family-separate-action" data-family-separate="'+esc(id)+'" aria-label="Separate parents’ family of '+esc(get(id)?.name)+'"><span class="family-portal-label">Separate family</span><strong class="family-portal-count">↗ Link</strong></button>':'')+(saved?'<button type="button" class="family-portal" data-family-saved="'+esc(id)+'"><span class="family-portal-label">Linked family</span><strong class="family-portal-count">↗ Open family</strong></button>':'')+entries.map(p=>'<button type="button" class="family-portal" data-family-bridge="'+esc(id)+'" data-family-kind="'+esc(p.kind)+'" title="'+esc((p.kind==='parents'?'Open parents’ family':'Open other descendants')+' · '+p.count+' more people')+'" aria-label="'+esc('Open '+(p.kind==='parents'?'parents’ family':'other descendants')+' of '+get(id)?.name+', '+p.count+' more people')+'"><span class="family-portal-label">'+(p.kind==='parents'?'Parents’ family':'Other family')+'</span><span class="family-portal-count"><span aria-hidden="true">'+(p.kind==='parents'?'↗':'↘')+'</span> '+p.count+' linked</span></button>').join('')+'</div>';
 }
 
 function avatar(p,extra=''){let style='',initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
@@ -592,7 +623,7 @@ function closeInspector(clearSel=true){
 }
 function select(id,openDetails=false,center=true){
  endPath();if(!get(id))return;
- if(familyScope&&!HierarchyFamilyViews.describe(members,familyScope).visible.has(id)){rememberFamilyView();familyScope=null;if(view==='tree')layout()}
+ if(!HierarchyFamilyViews.describe(members,familyScope,savedFamilyLinks).visible.has(id)){rememberFamilyView();const home=mainRootsValid(familyHomeRoots)?{roots:[...familyHomeRoots],include:[],stopAt:[]}:null;familyScope=savedFamilyLinks.length&&home&&HierarchyFamilyViews.describe(members,home,savedFamilyLinks).visible.has(id)?home:HierarchyFamilyViews.scopeForMember(members,id,savedFamilyLinks);if(view==='tree')layout()}
  selected=id;profileTab='Details';
  if(view!=='tree'){setView('tree',false);layout()}
  document.querySelectorAll('#nodes .node').forEach(el=>{
@@ -1118,6 +1149,7 @@ function quickConnect(id,context={}){
  '<div class="form-field" id="quickNew"><label for="quickName">Full name <span class="req-mark" aria-hidden="true">*</span></label><input id="quickName" name="quickName" required maxlength="80" autocomplete="off" placeholder="Enter full name" enterkeyhint="done"><div id="quickDuplicates" hidden></div></div>'+
  '<div id="quickExisting" hidden><div class="form-field"><label for="quickSearch">Find person</label><input id="quickSearch" name="quickSearch" type="search" placeholder="Search name or role" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></div>'+
  '<div class="quick-results" role="group" aria-label="Matching members" id="quickResults"></div><p class="modal-note" id="quickHint"></p></div>'+
+ (owner?'<label id="separateParentFamily" class="coparent-card" hidden><input type="checkbox" id="keepFamilySeparate"><span>Keep parents’ family separate <small>Show only a link on this canvas.</small></span></label>':'')+
  '<label id="coParent" class="coparent-card" hidden><input type="checkbox" id="includePartner"><span>Also link '+esc(partner?.name)+' as a parent <small>Uncheck for a different parent</small></span></label>'+
  (!owner?'<div class="form-field request-note-wrap"><label for="quickNote">Note for owner <span class="opt-label">Optional</span></label><input id="quickNote" name="quickNote" maxlength="300" placeholder="e.g. Born in Jaipur, verified by family"></div>':'')+
  '<button class="primary" id="quickSave" type="submit"></button></section>'+
@@ -1156,6 +1188,7 @@ function quickConnect(id,context={}){
   $('quickFields').hidden=false;
   $('coParent').hidden=!partner||connections[label][0]!=='child';
   $('includePartner').checked=!$('coParent').hidden;
+  if($('separateParentFamily')){const isParent=connections[label][0]==='parent';$('separateParentFamily').hidden=!isParent;$('keepFamilySeparate').checked=isParent&&(!!context.separateFamily||savedFamilyLinks.includes(id)||(!familyScope&&!!partner?.parents?.length&&!p.parents?.length));}
   setMode(existing);
  });
  $('newConnect').onclick=()=>setMode(false);
@@ -1170,7 +1203,8 @@ function quickConnect(id,context={}){
   if(!existing&&!duplicateReview.approved())return toast('Review the existing names or confirm this is a different person.');
   const previous=structuredClone(members);
   const saveBtn=$('quickSave'),includePartner=$('includePartner').checked;
-  const [type]=connections[label];
+  const [type]=connections[label],separate=type==='parent'&&!!$('keepFamilySeparate')?.checked;
+  if(separate&&!savedFamilyLinks.includes(id)&&savedFamilyLinks.length>=100)return toast('Remove an old family shortcut first.');
   const prevTarget=existing?structuredClone(get(chosen)):null;
   const added=existing?linkExisting(p,label,get(chosen),includePartner):linkRelative(p,label,$('quickName').value,includePartner);
   if(!added)return toast(existing?'Choose an eligible member.':'Please enter a name.');
@@ -1196,6 +1230,7 @@ function quickConnect(id,context={}){
      member:get(added),allMembers:members,type,anchorId:p.id,includePartner,
     });
    members=fresh.members;pendingRemote=null;
+   if(separate&&saveFamilyBoundary(p.id))establishLinkedMain(p.id);
    const result=keepVisibleAfterSave(added,p.id);selected=result.id;profileTab='Details';closeModal();
    if(view!=='tree')setView('tree',false);
    refresh();toast(result.linked?'Saved in linked family · open the branch badge on '+p.name:existing?get(added).name+' connected as '+label.toLowerCase()+' of '+p.name:label+' added for '+p.name);
@@ -1812,6 +1847,7 @@ $('familyClose').onclick=()=>setFamilySidebar(false,true);
 $('familySearch').oninput=renderFamilySidebar;
 $('familyAll').onclick=familyAll;$('familyBack').onclick=familyBack;$('familyReturn').onclick=familyBack;$('familyHome').onclick=familyHome;$('familySetMain').onclick=saveMainFamily;$('familyForget').onclick=forgetMainFamily;
 document.addEventListener('click',e=>{
+ const separate=e.target.closest('[data-family-separate]');if(separate&&!dragMoved){separateFamilyHere(separate.dataset.familySeparate);return}
  const manage=e.target.closest('[data-family-manage]');if(manage){linkFamilyDialog(manage.dataset.familyManage);return}
  const saved=e.target.closest('[data-family-saved]');if(saved&&!dragMoved){openSavedFamily(saved.dataset.familySaved);return}
  const root=e.target.closest('[data-family-root]');

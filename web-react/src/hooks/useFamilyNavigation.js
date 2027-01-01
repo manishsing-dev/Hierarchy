@@ -1,5 +1,5 @@
 import {useMemo,useState} from 'react';
-import {describe,rootScope,suggestedMainRoots,parentFamilyLink,partnerHomeForLink} from '../domain/familyGraph.js';
+import {describe,rootScope,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeForMember} from '../domain/familyGraph.js';
 export function useFamilyNavigation(members){
  const [homeRoots,setHomeRoots]=useState(()=>suggestedMainRoots(members));
  const [main,setMain]=useState(()=>{const roots=suggestedMainRoots(members);return {scope:roots.length?rootScope(roots):null,selected:null}});
@@ -10,15 +10,15 @@ export function useFamilyNavigation(members){
  const [savedLinks,setSavedLinks]=useState([]);
  const links=useMemo(()=>savedLinks.map(id=>parentFamilyLink(members,id)).filter(Boolean),[savedLinks,members]);
  const primary=useMemo(()=>{
-  const projection=describe(members,main.scope);
+  const projection=describe(members,main.scope,savedLinks);
   for(const link of links){
    if(!projection.visible.has(link.bridge)||main.scope?.stopAt?.includes(link.bridge))continue;
    const entries=projection.portals.get(link.bridge)||[];
    if(!entries.some(p=>p.kind==='parents'))projection.portals.set(link.bridge,[...entries,link]);
   }
   return projection;
- },[members,main.scope,links]);
- const secondary=useMemo(()=>drawer?describe(members,drawer.scope):null,[members,drawer]);
+ },[members,main.scope,links,savedLinks]);
+ const secondary=useMemo(()=>drawer?describe(members,drawer.scope,savedLinks):null,[members,drawer,savedLinks]);
  const remember=()=>setTrail(prev=>[...prev,main].slice(-50));
  function openFull(scope,selected=null){
   remember();setMain({scope,selected});setDrawer(null);setDrawerTrail([]);
@@ -37,7 +37,7 @@ export function useFamilyNavigation(members){
   if(!drawerTrail.length){setDrawer(null);return}
   setDrawer(drawerTrail.at(-1));setDrawerTrail(prev=>prev.slice(0,-1));
  }
- function all(){setTrail([]);setMain({scope:null,selected:null});setDrawer(null);setDrawerTrail([])}
+ function all(){setTrail([]);setMain({scope:links.length&&homeRoots.length?rootScope(homeRoots):null,selected:null});setDrawer(null);setDrawerTrail([])}
  function home(){setTrail([]);setMain({scope:homeRoots.length?rootScope(homeRoots):null,selected:null});setDrawer(null);setDrawerTrail([])}
  function setHome(){
   if(!main.scope||main.scope.include?.length)return;
@@ -45,16 +45,15 @@ export function useFamilyNavigation(members){
  }
  function select(id,fromDrawer=false){
   if(fromDrawer){setDrawer(prev=>prev?{...prev,selected:id}:null);return}
-  if(!primary.visible.has(id)){openFull(null,id);return}
+  if(!primary.visible.has(id)){const home=homeRoots.length?rootScope(homeRoots):null;openFull(savedLinks.length&&home&&describe(members,home,savedLinks).visible.has(id)?home:scopeForMember(members,id,savedLinks),id);return}
   setMain(prev=>({...prev,selected:id}));
  }
  function saveLink(id,{mobile=false,asMain=false}={}){
   const link=parentFamilyLink(members,id);if(!link)return;
   setSavedLinks(prev=>prev.includes(id)?prev:[...prev,id].slice(0,100));
-  if(asMain){
-   const roots=partnerHomeForLink(members,id);
-   if(roots.length){setHomeRoots(roots);openFull(rootScope(roots),id);return}
-  }
+  const roots=partnerHomeForLink(members,id);
+  if(asMain){setHomeRoots(roots.length?roots:[id]);openFull(rootScope(roots.length?roots:[id]),id);return}
+  if(!main.scope&&!homeRoots.length){setHomeRoots(roots.length?roots:[id]);setMain({scope:rootScope(roots.length?roots:[id]),selected:id})}
   openPortal(link,{mobile});
  }
  function forgetLink(id){setSavedLinks(prev=>prev.filter(x=>x!==id))}

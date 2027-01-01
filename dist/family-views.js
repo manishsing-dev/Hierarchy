@@ -38,10 +38,39 @@
   // Invalid/cyclic ancestry is bounded by visited IDs; never loop or lose the bridge.
   return roots.length?roots:existing(targets,graph);
  }
- function describe(members,scope){
-  const graph=index(members),valid=!!scope&&existing(scope.roots,graph).length>0;
-  const visible=project(graph,valid?scope:null),portals=new Map();
-  if(valid){
+ function separatedRegions(graph,ids){
+  const regions=[];
+  for(const id of existing(ids,graph)){
+   const link=parentFamilyLinkForGraph(graph,id);if(!link)continue;
+   const full=project(graph,link.scope),exclusive=new Set(full);
+   exclusive.delete(id);exclusive.delete(graph.byId.get(id)?.spouse);
+   regions.push({link,full,exclusive});
+  }
+  return regions;
+ }
+ function scopedVisible(graph,scope,regions){
+  const explicit=regions.find(r=>scope?.stopAt?.includes(r.link.bridge));
+  const active=explicit||regions.filter(r=>scope?.roots?.length&&scope.roots.every(id=>r.exclusive.has(id))).sort((a,b)=>a.full.size-b.full.size)[0];
+  const bounded=active?{...scope,stopAt:[...new Set([...(scope.stopAt||[]),active.link.bridge])]}:scope;
+  const visible=project(graph,bounded);
+  if(active)for(const id of [...visible])if(!active.full.has(id))visible.delete(id);
+  for(const region of regions){
+   if(region===active)continue;
+   // An enclosing branch must not hide an explicitly opened nested branch.
+   if(active&&region.exclusive.has(active.link.bridge))continue;
+   for(const id of region.exclusive)visible.delete(id);
+  }
+  return visible;
+ }
+ function scopeForMember(members,id,linkedIds=[]){
+  const graph=index(members);
+  const match=separatedRegions(graph,linkedIds).filter(r=>r.exclusive.has(id)).sort((a,b)=>a.full.size-b.full.size)[0];
+  return match?.link.scope||(linkedIds.length&&graph.byId.has(id)?{roots:[id],include:[],stopAt:[]}:null);
+ }
+ function describe(members,scope,linkedIds=[]){
+  const graph=index(members),regions=separatedRegions(graph,linkedIds),valid=!!scope&&existing(scope.roots,graph).length>0;
+  const visible=scopedVisible(graph,valid?scope:null,regions),portals=new Map();
+  if(valid||regions.length){
    for(const id of visible){
     const person=graph.byId.get(id),parentIds=existing(person.parents,graph).filter(p=>!visible.has(p));
     const childIds=(graph.children.get(id)||[]).filter(c=>!visible.has(c));
@@ -49,11 +78,15 @@
     function add(kind,roots,stopAt){
      if(!roots.length)return;
      const destination={roots,include:[id],stopAt};
-     const next=project(graph,destination);
+     const next=scopedVisible(graph,destination,regions);
      const count=[...next].filter(p=>!visible.has(p)).length;
      if(count)entries.push({kind,scope:destination,count,bridge:id});
     }
-    add('parents',rootsBehind(graph,parentIds,visible),[id]);
+    const saved=regions.find(r=>r.link.bridge===id);
+    if(saved&&parentIds.length){
+     const count=[...scopedVisible(graph,saved.link.scope,regions)].filter(x=>!visible.has(x)).length;
+     if(count)entries.push({...saved.link,count});
+    }else add('parents',rootsBehind(graph,parentIds,visible),[id]);
     add('children',childIds,[]);
     if(entries.length)portals.set(id,entries);
    }
@@ -82,8 +115,8 @@
 
  // Explicitly linked parental tree from any canvas, including All relatives.
  // The shared person is a boundary, never an additional descendant root.
- function parentFamilyLink(members,id){
-  const graph=index(members),person=graph.byId.get(id);
+ function parentFamilyLinkForGraph(graph,id){
+  const person=graph.byId.get(id);
   if(!person)return null;
   const targets=existing(person.parents,graph).filter(p=>p!==id);
   if(!targets.length)return null;
@@ -93,6 +126,7 @@
   const visible=project(graph,scope);
   return {kind:'parents',bridge:id,scope,count:visible.size};
  }
+ function parentFamilyLink(members,id){return parentFamilyLinkForGraph(index(members),id)}
  // A possible main view, never automatically selected: the partner's oldest
  // unambiguous household must exclude the linked parent's ancestral roots.
  function partnerHomeForLink(members,id){
@@ -105,5 +139,5 @@
   const main=project(graph,{roots,include:[],stopAt:[]});
   return main.has(id)&&!linked.scope.roots.some(r=>main.has(r))?roots:[];
  }
- return {describe,suggestedMainRoots,parentFamilyLink,partnerHomeForLink};
+ return {describe,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeForMember};
 });

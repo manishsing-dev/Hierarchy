@@ -46,6 +46,9 @@ await click(qa('.linked-family-preview button').find(b=>b.textContent==='Save an
 assert(q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="pg-a"]'));assert(!q('.studio-shell [data-person="self"]'));
 assert(q('.saved-family-row'));await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
 assert(!q('.studio-shell [data-person="mg-a"]'));assert(q('.studio-shell [data-person="mother"]'));
+await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main canvas')));assert(!q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="aunt"]'));
+await click(q('[aria-label="Locate Maya Taylor"]'));assert(q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="self"]'));
+await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
 await click(q('[aria-label="Remove family shortcut"]'));assert(!q('.saved-family-row'));
 const guide=qa('.top-actions button').find(b=>b.textContent==='Blood groups');await click(guide);
 assert.match(q('.medical-note').textContent,/crossmatch/i);
