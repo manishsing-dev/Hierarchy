@@ -151,6 +151,8 @@
   return match?.link.scope||(linkedIds.length&&graph.byId.has(id)?{roots:[id],include:[],stopAt:[]}:null);
  }
  function describe(members,scope,linkedIds=[],anchors=[],lineage=null){
+  // Explicit combined overview bypasses navigation-only boundaries, never writes records.
+  if(scope?.overview===true)return {valid:true,overview:true,recovered:false,visible:new Set(members.map(p=>p.id)),portals:new Map(),members:members.slice()};
   if(scope?.main){const repaired=repairMainRoots(members,scope.roots,linkedIds,anchors,lineage);if(repaired.length)scope={...scope,roots:repaired}}
   const graph=index(members),baseRegions=separatedRegions(graph,linkedIds,anchors,lineage),regions=scope?.main?mainCompatibleRegions(graph,baseRegions,scope.roots):baseRegions,valid=!!scope&&existing(scope.roots,graph).length>0;
   let visible=scopedVisible(graph,valid?scope:null,regions);

@@ -117,3 +117,36 @@ test('legacy and React agree when opposing partner links overlap a saved primary
  const a=describe(members,scope,links),b=legacy.describe(members,scope,links);
  assert.deepEqual([...a.visible].sort(),['f','m','s']);assert.deepEqual([...a.visible],[...b.visible]);
 });
+
+test('Super Canvas parity and spacious geometry include disconnected profiles without inventing any relationship',()=>{
+ const people=[...sampleRepository.read(),{id:'unconnected',name:'Fictional separate person',gen:3,parents:[]}];
+ const scope={overview:true,roots:[]},links=['mother'];
+ const a=describe(people,scope,links),b=legacy.describe(people,scope,links);
+ assert.deepEqual([...a.visible],[...b.visible]);assert.equal(a.visible.size,people.length);
+ const normal=layoutTree(people),superLayout=layoutTree(a.members,true);
+ assert.equal(superLayout.positions.size,people.length);assert(superLayout.height>normal.height);assert(superLayout.width>normal.width);
+ const boxes=[...superLayout.positions.values()];
+ for(const x of boxes)for(const y of boxes)if(x.id!==y.id&&x.g===y.g)assert(x.x+x.w<=y.x||y.x+y.w<=x.x);
+ assert(superLayout.generations.slice(1).every((g,i)=>g.y-superLayout.generations[i].y>=1088));
+ const edges=connectors(people,superLayout.positions);
+ assert.equal(edges.partnerships.length,connectors(people,normal.positions).partnerships.length);
+ assert.equal(edges.ribbons.length,connectors(people,normal.positions).ribbons.length);
+});
+
+test('Super Canvas fits a large synthetic 150-member combined graph without same-row card overlap',()=>{
+ const people=[];
+ for(let i=0;i<30;i++){
+  const a='a'+i,b='b'+i,c='c'+i,d='d'+i,e='e'+i;
+  people.push({id:a,gen:0,parents:[],spouse:b},{id:b,gen:0,parents:[],spouse:a},
+   {id:c,gen:1,parents:[a,b],spouse:d},{id:d,gen:1,parents:i>0?['a'+(i-1),'b'+(i-1)]:[],spouse:c},
+   {id:e,gen:2,parents:[c,d]});
+ }
+ const graph=describe(people,{overview:true}),layout=layoutTree(graph.members,true);
+ assert.equal(layout.positions.size,150);
+ for(const gen of [0,1,2]){
+  const row=[...layout.positions.values()].filter(p=>p.g===gen).sort((a,b)=>a.x-b.x);
+  for(let i=1;i<row.length;i++)assert(row[i-1].x+row[i-1].w<=row[i].x);
+ }
+ assert.equal(connectors(graph.members,layout.positions).partnerships.length,60);
+ const scale=Math.min((320-18)/layout.width,(500-28)/layout.height,1.16);assert(scale>0&&scale<.22);
+});

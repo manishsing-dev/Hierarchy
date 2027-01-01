@@ -1,25 +1,27 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-const clamp=s=>Math.max(.22,Math.min(2.1,s));
+const clamp=(s,min=.22)=>Math.max(min,Math.min(2.1,s));
 export function useViewport(layout){
  const ref=useRef(null),pointers=useRef(new Map()),moved=useRef(false),pinch=useRef(null);
  const [transform,setTransform]=useState({x:0,y:0,scale:1});
+ const fitScale=el=>Math.max(.0001,Math.min(1.16,Math.max(1,el.clientWidth-18)/layout.width,Math.max(1,el.clientHeight-28)/layout.height));
+ const minimum=()=>layout.overview&&ref.current?Math.min(.22,fitScale(ref.current)):.22;
  const fit=useCallback(()=>{
   const el=ref.current;if(!el||!el.clientWidth||!el.clientHeight)return;
-  const scale=clamp(Math.min(1.16,(el.clientWidth-18)/layout.width,(el.clientHeight-28)/layout.height));
+  const scale=layout.overview?fitScale(el):clamp(Math.min(1.16,(el.clientWidth-18)/layout.width,(el.clientHeight-28)/layout.height));
   setTransform({x:(el.clientWidth-layout.width*scale)/2,y:Math.max(0,(el.clientHeight-layout.height*scale)/2),scale});
- },[layout.width,layout.height]);
+ },[layout.width,layout.height,layout.overview]);
  useEffect(()=>{fit();const el=ref.current;if(!el)return;
   const observer=globalThis.ResizeObserver?new ResizeObserver(fit):null;observer?.observe(el);
   return()=>observer?.disconnect();
  },[fit]);
  function zoom(factor,x=(ref.current?.clientWidth||0)/2,y=(ref.current?.clientHeight||0)/2){
-  setTransform(t=>{const scale=clamp(t.scale*factor);return {scale,x:x-(x-t.x)*scale/t.scale,y:y-(y-t.y)*scale/t.scale}});
+  setTransform(t=>{const scale=clamp(t.scale*factor,minimum());return {scale,x:x-(x-t.x)*scale/t.scale,y:y-(y-t.y)*scale/t.scale}});
  }
  useEffect(()=>{
   const el=ref.current;if(!el)return;
   function wheel(e){e.preventDefault();const r=el.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0018),e.clientX-r.left,e.clientY-r.top)}
   el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);
- },[]);
+ },[layout.width,layout.height,layout.overview]);
  function onPointerDown(e){
   if(e.pointerType==='mouse'&&e.button!==0)return;
   if(e.target.closest('button'))return;
@@ -35,7 +37,7 @@ export function useViewport(layout){
    const mid={x:(a.x+b.x)/2-box.left,y:(a.y+b.y)/2-box.top};
    if(pinch.current&&pinch.current.distance>2){
     const before=pinch.current;
-    setTransform(t=>{const scale=clamp(t.scale*distance/before.distance);return{scale,x:mid.x-(before.mid.x-t.x)*scale/t.scale,y:mid.y-(before.mid.y-t.y)*scale/t.scale}});
+    setTransform(t=>{const scale=clamp(t.scale*distance/before.distance,minimum());return{scale,x:mid.x-(before.mid.x-t.x)*scale/t.scale,y:mid.y-(before.mid.y-t.y)*scale/t.scale}});
    }
    pinch.current={distance,mid};moved.current=true;
   }else if(pointers.current.size===1){

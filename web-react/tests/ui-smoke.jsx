@@ -64,6 +64,12 @@ await click(qa('.linked-family-preview button').find(b=>b.textContent==='Link pa
 assert(q('.studio-shell [data-person="child"]'));assert(!q('.studio-shell [data-person="self"]'));
 await openNav();await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
 assert(q('.studio-shell [data-person="self"]'));assert(q('.studio-shell [data-person="sister"]'));assert(!q('.studio-shell [data-person="child"]'));
+await click(qa('.tree-controls button').find(b=>b.textContent==='Super Canvas'));
+assert(q('.studio-shell [data-person="child"]'));assert(q('.studio-shell [data-person="mg-a"]'));assert(q('.studio-shell [data-person="self"]'));
+assert(!q('.studio-shell .portal-badge'));assert.match(q('.tree-panel__head h2').textContent,/Super Canvas/);
+await openNav();assert(qa('.family-sidebar button').find(b=>b.textContent.includes('Set as main family')).disabled);await closeNav();
+await click(qa('.tree-controls button').find(b=>b.textContent==='Exit overview'));assert(!q('.studio-shell [data-person="child"]'));
+
 await openNav();await click(q('[aria-label="Remove family shortcut"]'));await closeNav();
 const guide=qa('.top-actions button').find(b=>b.textContent==='Blood groups');await click(guide);
 assert.match(q('.medical-note').textContent,/crossmatch/i);

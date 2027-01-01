@@ -25,3 +25,9 @@
 .family-return:disabled,.family-action:disabled{opacity:.45;cursor:default}
 #familyViewStatus{flex:1 1 170px}
 @media(max-width:480px){#familyViewStatus{flex-basis:100%;padding-bottom:6px}.family-return{min-height:40px}}
+
+/* Super Canvas is a view, not a permanent family merge. */
+.family-super-button{font-weight:700;border-color:#9a81e680}
+.family-super-toggle[aria-pressed="true"],#familySuper[aria-current="page"]{background:var(--accent,#7745db);color:white;border-color:transparent}
+@media(max-width:550px){.family-super-toggle{font-size:11px;white-space:nowrap;min-height:40px;padding:5px 8px}}
+@media(max-width:480px){.tree-top{flex-wrap:wrap}.tree-top>.tree-actions{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-end;min-width:0}}

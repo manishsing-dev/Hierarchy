@@ -9,3 +9,4 @@
 .tree-hint{height:28px;text-align:center;color:var(--muted);font-size:11px;padding:6px}
 .tree-empty{position:absolute;inset:20% 0 auto;text-align:center;color:var(--muted)}
 @media(max-width:850px){.tree-controls span{display:none}.tree-panel__head{padding:var(--space-2)}.tree-panel__head h2{font-size:15px}.tree-controls .button{font-size:12px}}
+@media(max-width:520px){.tree-panel__head{flex-wrap:wrap}.tree-controls{flex-wrap:wrap;justify-content:flex-end;max-width:100%}}

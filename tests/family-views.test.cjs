@@ -215,3 +215,13 @@ test('reversed spouse shortcuts and an aunt parent shortcut cannot empty or repl
  for(const id of ['paternal-aunt','aunt-husband','aunt-child'])assert(other.visible.has(id),id);
  assert(!other.visible.has('self'));
 });
+
+test('explicit Super Canvas includes every canonical member exactly once, regardless of saved shortcut conflicts',()=>{
+ const original=JSON.stringify(fixture),links=['mother','father','partner:father:mother','partner:mother:father'];
+ const combined=describe(fixture,{overview:true,roots:[]},links,['father','mother'],'father');
+ assert(combined.valid);assert(combined.overview);
+ assert.deepEqual(combined.members,fixture);assert.equal(combined.visible.size,fixture.length);assert.equal(combined.portals.size,0);
+ assert.equal(JSON.stringify(fixture),original);
+ const main=describe(fixture,{main:true,roots:['PG1','PG2']},['mother'],['father','mother'],'father');
+ assert(!main.visible.has('MG1'));
+});

@@ -144,6 +144,8 @@
   return match?.link.scope||(linkedIds.length&&graph.byId.has(id)?{roots:[id],include:[],stopAt:[]}:null);
  }
  function describe(members,scope,linkedIds=[],anchors=[],lineage=null){
+  // Explicit combined overview bypasses navigation-only boundaries, never writes records.
+  if(scope?.overview===true)return {valid:true,overview:true,recovered:false,visible:new Set(members.map(p=>p.id)),portals:new Map(),members:members.slice()};
   if(scope?.main){const repaired=repairMainRoots(members,scope.roots,linkedIds,anchors,lineage);if(repaired.length)scope={...scope,roots:repaired}}
   const graph=index(members),baseRegions=separatedRegions(graph,linkedIds,anchors,lineage),regions=scope?.main?mainCompatibleRegions(graph,baseRegions,scope.roots):baseRegions,valid=!!scope&&existing(scope.roots,graph).length>0;
   let visible=scopedVisible(graph,valid?scope:null,regions);
@@ -272,6 +274,7 @@ export {describe,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeFor
 export function rootScope(roots){return {roots:[...roots],include:[],stopAt:[]}}
 export function scopeName(members,scope){
  if(!scope)return "All relatives";
+ if(scope.overview===true)return "Super Canvas · all families";
  const byId=new Map(members.map(person=>[person.id,person]));
  const linked=scope.linkKey?familyLink(members,scope.linkKey):null;if(linked?.kind==='partner')return "Family of "+byId.get(linked.partner)?.name+" · linked through "+byId.get(linked.bridge)?.name;
  const bridge=byId.get(scope.include?.[0]);

@@ -382,6 +382,23 @@ assert.equal(execute("familyScope.linkKey"),newPartnerKey);assert(d.querySelecto
 assert.deepEqual([...newChildPayload.member.parents].sort(),['new-daughter',newSpouse].sort());
 execute("familyHome()");assert(d.querySelector('#nodes .node[data-node="self"]'));assert(!d.querySelector('#nodes .node[data-node="'+newChildPayload.member.id+'"]'));
 console.log('PASS: one-step spouse household recommendation and joint-child navigation, with recorded parentage only.');
+// Super Canvas is a session-only view of every recorded household, not a write or new default.
+const overviewBefore=execute("JSON.stringify(members)"),overviewPrefs=w.localStorage.getItem(localKey+':links'),overviewMain=w.localStorage.getItem(localKey),overviewPositions=execute("JSON.stringify(positions)"),overviewCalls=calls.length;
+byId('familySuperQuick').click();
+assert.equal(execute("familyScope.overview"),true);assert.match(byId('familyViewStatus').textContent,/Super Canvas/);
+assert.equal(d.querySelectorAll('#nodes article.node').length,JSON.parse(overviewBefore).length);
+assert(d.querySelector('#nodes .node[data-node="mg"]'));assert(d.querySelector('#nodes .node[data-node="joint-child"]'));assert(d.querySelector('#nodes .node[data-node="self"]'));
+assert(!d.querySelector('#nodes .family-portals'));assert(byId('familySetMain').hidden);
+const boxes=Object.values(JSON.parse(execute("JSON.stringify(positions)")));
+for(const a of boxes)for(const b of boxes)if(a.id!==b.id&&a.g===b.g)assert(a.x+a.w<=b.x||b.x+b.w<=a.x,'no overlapping cards');
+const rows=[...new Set(boxes.map(b=>b.y))].sort((a,b)=>a-b);for(let i=1;i<rows.length;i++)assert(rows[i]-rows[i-1]>=1088);
+const zoomFit=execute("overviewFitScale({clientWidth:320,clientHeight:500})");assert(zoomFit>0&&zoomFit<.22);
+assert(execute("stageW")*zoomFit<=302.00001&&execute("stageH")*zoomFit<=472.00001);
+assert.equal(execute("JSON.stringify(members)"),overviewBefore);assert.equal(w.localStorage.getItem(localKey+':links'),overviewPrefs);assert.equal(w.localStorage.getItem(localKey),overviewMain);assert.equal(calls.length,overviewCalls);
+byId('familySuperQuick').click();assert(!execute("familyScope?.overview"));assert.equal(execute("JSON.stringify(positions)"),overviewPositions);assert(!d.querySelector('#nodes .node[data-node="mg"]'));
+byId('familyForward').click();assert(execute("familyScope.overview"));byId('familyReturn').click();assert(!execute("familyScope?.overview"));
+console.log('PASS: complete combined Super Canvas, double spacing, mobile fit, exact exit/forward and no mutation.');
+
 // Reset synthetic fixture for subsequent life-date tests.
 w.localStorage.removeItem(localKey+':links');w.localStorage.removeItem(localKey+':anchors');w.localStorage.removeItem(localKey+':lineage');w.localStorage.removeItem(localKey);
 execute("setLocked(true);setLocked(false);applyRemoteData({members:"+JSON.stringify(addFixture)+"});setView('tree')");

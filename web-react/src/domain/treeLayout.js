@@ -1,9 +1,10 @@
 // Pure geometry: source-equivalent to the legacy bottom-up layout.
 export const TREE_METRICS=Object.freeze({cardWidth:276,cardHeight:416,coupleGap:76,siblingGap:52,familyGap:136,rowGap:336,labelLeft:144});
-export function layoutTree(visibleMembers){
+export const SUPER_TREE_METRICS=Object.freeze({...TREE_METRICS,coupleGap:100,siblingGap:104,familyGap:272,rowGap:672,labelLeft:172});
+export function layoutTree(visibleMembers,overview=false){
  const gs=[...new Set(visibleMembers.map(m=>m.gen))].sort((a,b)=>a-b);
- if(!visibleMembers.length)return {positions:new Map(),generations:[],width:880,height:600};
-  const {cardWidth:W,cardHeight:H,coupleGap:COUPLE_GAP,siblingGap:SIBLING_GAP,familyGap:FAMILY_GAP,rowGap:ROW_GAP,labelLeft:LABEL_LEFT}=TREE_METRICS;
+ if(!visibleMembers.length)return {positions:new Map(),generations:[],width:880,height:600,overview};
+  const {cardWidth:W,cardHeight:H,coupleGap:COUPLE_GAP,siblingGap:SIBLING_GAP,familyGap:FAMILY_GAP,rowGap:ROW_GAP,labelLeft:LABEL_LEFT}=overview?SUPER_TREE_METRICS:TREE_METRICS;
   const byId=new Map(visibleMembers.map(m=>[m.id,m]));
   const idxMap=new Map(visibleMembers.map((m,i)=>[m.id,i]));
   const parentKey=p=>{const ps=(p.parents||[]).filter(id=>byId.has(id)).sort();return ps.length?ps.join('|'):''};
@@ -139,5 +140,5 @@ export function layoutTree(visibleMembers){
   }
   y+=H+ROW_GAP;
  }
- return {positions,generations,width:Math.max(880,(Number.isFinite(maxRight)?maxRight+shiftX:880)+64),height:Math.max(680,y-ROW_GAP+48)};
+ return {positions,generations,width:Math.max(880,(Number.isFinite(maxRight)?maxRight+shiftX:880)+64),height:Math.max(680,y-ROW_GAP+48),overview};
 }

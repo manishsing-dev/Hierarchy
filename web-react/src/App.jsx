@@ -31,7 +31,7 @@ export function FamilyWorkspace({members,preview=true,role,onSignOut}){
   <div className="studio-shell" inert={drawerActive||!!profile||bloodGuide||sidebar?true:undefined}>
    <TopBar preview={preview} role={role} onSignOut={onSignOut} preference={theme.preference} onTheme={theme.setPreference} cardStyle={theme.cardStyle} onCardStyle={theme.setCardStyle} onSidebar={()=>setSidebar(v=>!v)} onBloodGuide={()=>setBloodGuide(true)}/>
    <main className="workspace">
-    <TreeCanvas title={scopeName(members,navigation.main.scope)} total={members.length} projection={navigation.primary} selected={navigation.main.selected} onSelect={id=>navigation.select(id)} onPortal={p=>{navigation.openPortal(p,{mobile});if(mobile)setSidebar(false)}} onProfile={onProfile}/>
+    <TreeCanvas title={scopeName(members,navigation.main.scope)} total={members.length} projection={navigation.primary} selected={navigation.main.selected} onSelect={id=>navigation.select(id)} onPortal={p=>{navigation.openPortal(p,{mobile});if(mobile)setSidebar(false)}} onProfile={onProfile} onOverview={()=>navigation.main.scope?.overview?(navigation.canBack?navigation.back():navigation.home()):navigation.superCanvas()}/>
    </main>
   </div>
   {sidebar&&<FamilySidebar preview={preview} members={members} navigation={navigation} mobile={mobile} onClose={()=>setSidebar(false)}/>}
