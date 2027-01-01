@@ -14,7 +14,7 @@ const members=[{id:'father',name:'Fixture Father',gen:0,role:'Father',terms:'m',
 const calls=[];
 w.HierarchyCloud={getState:()=>state,isOwner:()=>true,canView:()=>true,canEdit:()=>true,canContribute:()=>true,getPendingInvite:()=>'',init:async()=>({loaded:true,state,members}),listHistory:async()=>({entries:[],next_before:null}),listFamilyEvents:async()=>({events:[],total:0}),listFormerPartnerships:async()=>[],endPartnership:async(...args)=>{calls.push(['end',...args]);return {members}},linkExistingRelation:async(payload)=>{calls.push(['link',payload]);return {members}},saveFamilyEvent:async(row)=>({...row,id:'event1'}),removeFamilyEvent:async()=>({id:'event1'}),mergeDuplicates:async(...args)=>{calls.push(['merge',...args]);return {members}},replaceAllMembers:async list=>{calls.push(['replace',list]);return {members}}};
 const ctx=dom.getInternalVMContext();
-for(const file of ['journey.js','hierarchy-relationships.js','history.js','milestones.js','duplicate-merge.js','partnerships.js','family-views.js','app.js'])vm.runInContext(fs.readFileSync(new URL(file,dist),'utf8'),ctx,{filename:file});
+for(const file of ['journey.js','hierarchy-relationships.js','history.js','milestones.js','duplicate-merge.js','partnerships.js','family-views.js','life-dates.js','app.js'])vm.runInContext(fs.readFileSync(new URL(file,dist),'utf8'),ctx,{filename:file});
 await new Promise(resolve=>setTimeout(resolve,0));
 assert.equal(d.getElementById('app').hidden,false);
 const execute=code=>vm.runInContext(code,ctx),byId=id=>d.getElementById(id);
@@ -240,5 +240,24 @@ assert(!d.querySelector('#nodes .node[data-node="'+savedTarget.member.id+'"]'),'
 assert(d.querySelector('#nodes .node[data-node="mother"] .family-portal'));
 assert.match(byId('toast').textContent,/Saved in linked family/);
 console.log('PASS: main-family suggestion, persistent explicit view preference, linked cards, hidden-save anchor, right drawer/return/full canvas, mobile and account-scoped reset.');
+// Exact calendar date support through the existing owner save workflow.
+let savedDateMember=null;w.HierarchyCloud.saveMember=async payload=>{savedDateMember=payload.member;return {members:structuredClone(payload.allMembers)}};
+w.HierarchyCloud.canContribute=()=>true;w.HierarchyCloud.isOwner=()=>true;
+execute("editMember('father')");
+byId('birth').value='2023-02-29';byId('death').value='';
+await byId('memberForm').onsubmit(new w.Event('submit',{bubbles:true,cancelable:true}));
+assert.equal(byId('birth').getAttribute('aria-invalid'),'true');assert.equal(savedDateMember,null);
+byId('birthCalendar').value='1988-12-31';byId('birthCalendar').dispatchEvent(new w.Event('change',{bubbles:true}));
+assert.equal(byId('birth').value,'1988-12-31');
+byId('deathCalendar').value='1988-01-01';byId('deathCalendar').dispatchEvent(new w.Event('change',{bubbles:true}));
+await byId('memberForm').onsubmit(new w.Event('submit',{bubbles:true,cancelable:true}));
+assert.equal(byId('death').getAttribute('aria-invalid'),'true');assert.equal(savedDateMember,null);
+byId('death').value='2024';byId('death').dispatchEvent(new w.Event('input',{bubbles:true}));
+assert.equal(byId('deathCalendar').value,'','year-only preserves precision');
+await byId('memberForm').onsubmit(new w.Event('submit',{bubbles:true,cancelable:true}));
+assert(savedDateMember);assert.equal(savedDateMember.birth,'1988-12-31');assert.equal(savedDateMember.death,'2024');
+assert(byId('modal').hidden);assert.equal(d.querySelector('#nodes .node[data-node="father"]').dataset.variant,'memorial');
+assert.match(d.querySelector('#nodes .node[data-node="father"] .node-memorial').textContent,/In memory/);
+console.log('PASS: exact life-date picker, invalid date/order, year-only save, canonical text and memorial card.');
 console.log('PASS: actual HTML + JS DOM; mobile navigation/tools, both-parent default and opt-out, sibling choice, partnership confirmation, history, milestones and reviewed duplicate entry.');
 w.close();

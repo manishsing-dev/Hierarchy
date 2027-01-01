@@ -647,7 +647,7 @@ function renderView(){
  el.innerHTML='<div class="view-header"><div><h1>'+title+'</h1><p>'+desc+'</p></div>'+(view==='members'?'<button class="primary" id="viewAdd">'+(owner?'＋ Add person':'＋ Suggest entry')+'</button>':'')+'</div><div id="viewContent"></div>';
  if(view==='members'){el.querySelector('#viewAdd').onclick=()=>members.length&&selected?quickConnect(selected):editMember();$('viewContent').innerHTML='<div class="filter-bar"><input id="memberSearch" type="search" placeholder="Search by name or role" aria-label="Search members"><select id="genFilter" aria-label="Generation"><option value="">All generations</option>'+gens().map(g=>'<option value="'+g+'">Generation '+(g+1)+'</option>').join('')+'</select></div><div class="member-grid" id="memberGrid"></div>';$('memberSearch').oninput=memberList;$('genFilter').onchange=memberList;memberList()}
  else if(view==='relations'){const ps=pairs();$('viewContent').innerHTML=ps.length?'<div class="relation-grid">'+ps.map(([a,b,r])=>'<button class="relation-box" data-jump="'+esc(b.id)+'">'+avatar(a)+'<span class="connector">⌁</span>'+avatar(b)+'<p>'+esc(a.name.split(' ')[0])+' & '+esc(b.name.split(' ')[0])+'<small>'+esc(r)+'</small></p></button>').join('')+'</div>':'<div class="empty">No connections yet. Add people and link them to see relationships here.</div>'}
- else if(view==='timeline'){let events=members.flatMap(p=>[p.birth?[p,p.birth,'Born']:null,p.death?[p,p.death,'Remembering']:null].filter(Boolean)).sort((a,b)=>parseInt(a[1])-parseInt(b[1]));$('viewContent').innerHTML='<div class="form-actions"><button id="timelineMilestones" class="primary" type="button">Family dates &amp; milestones</button></div>'+(events.length?'<div class="timeline">'+events.map(([p,y,t])=>'<button data-jump="'+esc(p.id)+'" class="event" style="width:100%;text-align:left">'+avatar(p)+'<div><p>'+esc(y)+'</p><h3>'+esc(p.name)+'</h3><p>'+t+'</p></div></button>').join('')+'</div>':'<div class="empty">Add birth years to start your timeline.</div>');$('timelineMilestones').onclick=openMilestones}
+ else if(view==='timeline'){let events=members.flatMap(p=>[p.birth?[p,p.birth,'Born']:null,p.death?[p,p.death,'Remembering']:null].filter(Boolean)).sort((a,b)=>HierarchyLifeDates.sortKey(a[1])-HierarchyLifeDates.sortKey(b[1]));$('viewContent').innerHTML='<div class="form-actions"><button id="timelineMilestones" class="primary" type="button">Family dates &amp; milestones</button></div>'+(events.length?'<div class="timeline">'+events.map(([p,y,t])=>'<button data-jump="'+esc(p.id)+'" class="event" style="width:100%;text-align:left">'+avatar(p)+'<div><p>'+esc(y)+'</p><h3>'+esc(p.name)+'</h3><p>'+t+'</p></div></button>').join('')+'</div>':'<div class="empty">Add birth years to start your timeline.</div>');$('timelineMilestones').onclick=openMilestones}
  else if(view==='gallery'){const pics=members.filter(p=>safePhotoUrl(p.photoUrl)||p.photoPath);$('viewContent').innerHTML=pics.length?'<div class="gallery-grid">'+pics.map(p=>'<button class="gallery-item" data-gallery="'+esc(p.id)+'">'+avatar(p)+'<span>'+esc(p.name)+'</span></button>').join('')+'</div>':'<div class="empty">No portraits uploaded yet. Edit a profile to upload a private portrait.</div>'}
 }
 function memberList(){const query=$('memberSearch').value.toLowerCase(),g=$('genFilter').value;const list=members.filter(p=>(g===''||p.gen===+g)&&(p.name+' '+p.role).toLowerCase().includes(query));$('memberGrid').innerHTML=list.length?list.map(p=>'<button class="member-card" data-jump="'+esc(p.id)+'">'+avatar(p)+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.role||'Member')+' · Gen '+(p.gen+1)+'</p><p>'+esc(years(p))+'</p><span class="open-link">View details</span></button>').join(''):'<div class="empty">'+(members.length?'No members match your search.':'No records yet. Click “Add person” to add your first member.')+'</div>'}
@@ -1207,8 +1207,8 @@ function editMember(id,prefill=null){
    '<div class="form-field"><div class="label-row"><label for="gen">Generation <span class="req-mark" aria-hidden="true">*</span></label><span class="auto-pill" id="genAutoBadge" hidden>Auto</span></div><input id="gen" name="gen" type="text" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="'+(p.gen+1)+'" required aria-describedby="genHelp" data-error="gen-error"><small id="genHelp" class="field-hint">Automatically arranged when linked.</small><div id="gen-error" class="field-error" data-default="Enter a generation from 1 to 20." hidden></div></div>'+
   '</div></fieldset>'+
   '<fieldset class="form-section"><legend>Life details</legend><div class="form-grid edit-profile-grid">'+
-   '<div class="form-field"><label for="birth">Birth year <span class="opt-label">Optional</span></label><input id="birth" name="birth" type="text" inputmode="numeric" maxlength="12" enterkeyhint="next" placeholder="e.g. 1988" value="'+esc(p.birth)+'" aria-describedby="birth-hint" data-error="birth-error"><small id="birth-hint" class="field-hint">4-digit year (1000–2100).</small><div id="birth-error" class="field-error" data-default="Enter a valid year between 1000 and 2100." hidden></div></div>'+
-   '<div class="form-field"><label for="death">Death year <span class="opt-label">Optional</span></label><input id="death" name="death" type="text" inputmode="numeric" maxlength="12" enterkeyhint="next" placeholder="Leave blank if living" value="'+esc(p.death)+'" data-error="death-error"><div id="death-error" class="field-error" data-default="Death year cannot be before birth year." hidden></div></div>'+
+   '<div class="form-field"><label for="birth">Date of birth <span class="opt-label">Optional</span></label><div class="life-date-inputs"><input id="birth" name="birth" type="text" maxlength="12" enterkeyhint="next" placeholder="YYYY-MM-DD or YYYY" value="'+esc(p.birth)+'" aria-describedby="birth-hint" data-error="birth-error"><input id="birthCalendar" type="date" min="1000-01-01" max="2100-12-31" aria-label="Choose exact birth date"></div><small id="birth-hint" class="field-hint">Enter an exact date, or only the year if unknown.</small><div id="birth-error" class="field-error" data-default="Enter a real date (YYYY-MM-DD) or a year between 1000 and 2100." hidden></div></div>'+
+   '<div class="form-field"><label for="death">Death date / year <span class="opt-label">Optional</span></label><div class="life-date-inputs"><input id="death" name="death" type="text" maxlength="12" enterkeyhint="next" placeholder="Leave blank if living" value="'+esc(p.death)+'" aria-describedby="death-hint" data-error="death-error"><input id="deathCalendar" type="date" min="1000-01-01" max="2100-12-31" aria-label="Choose exact death date"></div><small id="death-hint" class="field-hint">Exact date or year only; do not guess missing dates.</small><div id="death-error" class="field-error" data-default="Death date cannot be before birth date." hidden></div></div>'+
    '<div class="form-field wide"><span class="group-label" id="termsLabel">Family terms</span><div class="segmented-radios" role="radiogroup" aria-labelledby="termsLabel">'+
     termOptions.map(([k,v])=>'<label class="seg-option"><input type="radio" name="terms" value="'+k+'" '+(curTerm===k?'checked':'')+'><span>'+v+'</span></label>').join('')+
    '</div><small class="field-hint">Helps name relatives like Father/Mother, Uncle/Aunt, or Brother/Sister.</small></div>'+
@@ -1292,23 +1292,15 @@ function editMember(id,prefill=null){
   $('genHelp').textContent=linked?'Recalculated automatically when saved.':'Starting generation for an unconnected person.';
   validateField('partner');
  }
- function validateYearValue(v){
-  const s=v.trim();if(!s)return true;
-  if(/^\d+$/.test(s)){const n=+s;return s.length===4&&n>=1000&&n<=2100}
-  return Boolean(extractYear(s).match(/^\d{4}$/))&&+extractYear(s)>=1000&&+extractYear(s)<=2100;
- }
  function validateField(key){
   const el=$(key);if(!el)return true;
   let msg='';
   if(key==='name'){if(!el.value.trim())msg='Please enter a full name.'}
   else if(key==='gen'){const n=Number(el.value);if(!Number.isInteger(n)||n<1||n>20)msg='Enter a generation from 1 to 20.'}
-  else if(key==='birth'){if(!validateYearValue(el.value))msg='Enter a 4-digit year between 1000 and 2100.'}
+  else if(key==='birth'){if(!HierarchyLifeDates.validOrUnchanged(el.value.trim(),id?String(base.birth||'').trim():''))msg='Enter a real date (YYYY-MM-DD) or year between 1000 and 2100.'}
   else if(key==='death'){
-   if(!validateYearValue(el.value))msg='Enter a 4-digit year between 1000 and 2100.';
-   else{
-    const by=+extractYear($('birth').value),dy=+extractYear(el.value);
-    if($('birth').value.trim()&&el.value.trim()&&Number.isInteger(by)&&Number.isInteger(dy)&&dy<by)msg='Death year cannot be before birth year.';
-   }
+   if(!HierarchyLifeDates.validOrUnchanged(el.value.trim(),id?String(base.death||'').trim():''))msg='Enter a real date (YYYY-MM-DD) or year between 1000 and 2100.';
+   else if(HierarchyLifeDates.impossibleOrder($('birth').value,el.value)&&(!id||$('birth').value.trim()!==String(base.birth||'').trim()||el.value.trim()!==String(base.death||'').trim()))msg='Death date cannot be before birth date.';
   }else if(key==='partner'){
    const sp=el.value;if(sp&&get(sp)?.spouse&&get(sp).spouse!==id)msg=get(sp).name+' already has a partner linked.';
   }
@@ -1318,6 +1310,13 @@ function editMember(id,prefill=null){
  function showBanner(msg=''){
   banner.textContent=msg;banner.hidden=!msg;
   if(msg){announceForm(msg);banner.scrollIntoView?.({block:'nearest',behavior:'smooth'})}
+ }
+ for(const key of ['birth','death']){
+  const input=$(key),calendar=$(key+'Calendar');
+  const sync=()=>{const parsed=HierarchyLifeDates.parse(input.value);calendar.value=parsed.valid&&parsed.precision==='day'?parsed.text:''};
+  sync();
+  input.addEventListener('input',sync);
+  calendar.addEventListener('change',()=>{if(calendar.value){input.value=calendar.value;input.dispatchEvent(new Event('input',{bubbles:true}));validateField(key);if(key==='birth')validateField('death')}});
  }
  ['name','gen','birth','death','partner'].forEach(k=>{
   const el=$(k);if(!el)return;

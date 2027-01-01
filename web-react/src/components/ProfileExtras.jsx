@@ -1,7 +1,8 @@
 import {useState} from 'react';
 import {BLOOD_GROUPS} from '../domain/bloodGroups.js';
+import {parse,impossibleOrder} from '../domain/lifeDates.js';
 import {Button} from './ui/Button.jsx';
-const blank={preferredName:'',occupation:'',email:'',mobile:'',bloodGroup:'',shareBloodGroup:false};
+const blank={preferredName:'',occupation:'',email:'',mobile:'',bloodGroup:'',shareBloodGroup:false,birth:'',death:''};
 export function ProfileExtras({person}){
  const [editing,setEditing]=useState(false);
  const [draft,setDraft]=useState({...blank});
@@ -10,6 +11,9 @@ export function ProfileExtras({person}){
   <div className="section-heading"><h3>Optional profile details</h3><Button onClick={()=>setEditing(v=>!v)}>{editing?'Close':'Preview fields'}</Button></div>
   {editing?<form className="profile-extras__form" onSubmit={e=>{e.preventDefault();setEditing(false);setDraft({...blank})}}>
    <p className="muted">Fictional design preview. Please do not enter real contact or health details. Nothing is saved or transmitted.</p>
+   <label>Date of birth (date or year)<input name="birth" placeholder="YYYY-MM-DD or YYYY" maxLength={10} value={draft.birth} onChange={update}/></label>
+   <label>Death date / year (optional)<input name="death" placeholder="YYYY-MM-DD or YYYY" maxLength={10} value={draft.death} onChange={update}/></label>
+   {(!parse(draft.birth).valid||!parse(draft.death).valid||impossibleOrder(draft.birth,draft.death))&&<p role="alert" className="medical-note">Check both dates and their chronological order.</p>}
    <label>Preferred name<input name="preferredName" value={draft.preferredName} maxLength={80} onChange={update}/></label>
    <label>Occupation<input name="occupation" value={draft.occupation} maxLength={100} onChange={update}/></label>
    <label>Contact email (private by default)<input name="email" type="email" value={draft.email} onChange={update}/></label>

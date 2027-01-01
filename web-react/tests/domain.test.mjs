@@ -60,3 +60,10 @@ test('educational red-cell ABO/Rh table matches all 64 pairs; unknown has no res
  assert.deepEqual(theoreticalRecipientTypes('O-'),BLOOD_GROUPS);assert.deepEqual(theoreticalRecipientTypes('AB+'),['AB+']);
  assert.equal(redCellTypeCompatible('Unknown','A+'),null);assert.deepEqual(theoreticalDonorTypes(null),[]);
 });
+
+import {parse,validOrUnchanged,impossibleOrder} from '../src/domain/lifeDates.js';
+const legacyDates=require('../../dist/life-dates.js');
+test('React and legacy life-date rules agree for exact, year-only and unknown entries',()=>{
+ for(const v of ['', '1988','2000-02-29','1900-02-29','2023-04-31','c. 1870','2101'])assert.deepEqual(parse(v),legacyDates.parse(v));
+ assert(validOrUnchanged('c. 1870','c. 1870'));assert(impossibleOrder('2020-12-31','2020-01-01'));assert(!impossibleOrder('2020-12-31','2020'));
+});

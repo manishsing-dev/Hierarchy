@@ -670,3 +670,5 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 .node[data-variant="female"] .node-photo-box:before{background:radial-gradient(circle at 18% 20%,#ffffff15 0 2px,transparent 3px);background-size:18px 18px}
 .node[data-variant="memorial"] .avatar-monogram{--card-tint:#777168!important}
 .node-memorial{position:absolute;z-index:8;right:8px;bottom:45px;padding:4px 6px;background:#332e25e8;border:1px solid #ddccb2;border-radius:8px;color:#fff1d9;font-size:10px;font-weight:650;pointer-events:none}
+
+.life-date-inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}.life-date-inputs input{min-width:0;width:100%}@media(max-width:520px){.life-date-inputs{grid-template-columns:1fr}}
