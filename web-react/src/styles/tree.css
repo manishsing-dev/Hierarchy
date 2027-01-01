@@ -23,3 +23,5 @@
 .member-card.super-connected{outline:3px solid #f5b942;outline-offset:3px;box-shadow:0 0 22px #f5b94270}
 .member-card.super-muted{opacity:.52}
 .super-highlight-status{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;max-width:92%;padding:8px 12px;border-radius:14px;background:var(--panel);border:1px solid #f5b942;color:var(--text);font-size:12px;box-shadow:var(--shadow)}
+
+.super-highlight-status{flex-wrap:wrap;justify-content:center}

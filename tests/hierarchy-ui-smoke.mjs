@@ -407,6 +407,18 @@ byId('viewport').dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:co
 assert.deepEqual([...d.querySelectorAll('#nodes .super-connected')].map(e=>e.dataset.node).sort(),cordPoint.ids.sort());
 byId('superHighlightClear').click();assert(byId('superHighlightBar').hidden);
 
+// Double-click exact recorded ribbon: focus the selected co-parent branch and descendants, then Back restores overview.
+const focusedGroup=JSON.parse(execute("JSON.stringify(cords.find(c=>c.group?.ids.includes('self')&&c.group?.ids.includes('father')).group)"));
+const expectedBranch=JSON.parse(execute("JSON.stringify(HierarchyFamilyViews.describe(members,HierarchyFamilyViews.connectionScope("+JSON.stringify(focusedGroup)+")).members.map(p=>p.id).sort())"));
+byId('viewport').dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true,clientX:cordPoint.x,clientY:cordPoint.y}));
+assert(execute("!!familyScope?.connection"));assert.deepEqual([...d.querySelectorAll('#nodes article.node')].map(n=>n.dataset.node).sort(),expectedBranch);assert(byId('familySetMain').hidden);assert(byId('superNavigatorToggle').hidden);
+assert(!expectedBranch.includes('mg'),'maternal ancestors do not get dragged into the focused branch');
+byId('familySuperQuick').click();assert(execute("familyScope.overview"));
+const partnerPoint=JSON.parse(execute("JSON.stringify((()=>{const p=partnerships.find(x=>x.group.ids.includes('father')&&x.group.ids.includes('mother'));return {x:p.mid*scale+tx,y:p.y*scale+ty}})())"));
+byId('viewport').dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:partnerPoint.x,clientY:partnerPoint.y}));assert(!byId('superHighlightBar').hidden);byId('superOpenBranch').click();assert(execute("familyScope.connection.kind")==='partner');byId('familyReturn').click();assert(execute("familyScope.overview"));
+console.log('PASS: Super Canvas double click and touch-friendly Open branch, exact descendants, back, no main preference or record writes.');
+
+
 assert.equal(d.querySelectorAll('#nodes article.node').length,JSON.parse(overviewBefore).length);
 assert(d.querySelector('#nodes .node[data-node="mg"]'));assert(d.querySelector('#nodes .node[data-node="joint-child"]'));assert(d.querySelector('#nodes .node[data-node="self"]'));
 assert(!d.querySelector('#nodes .family-portals'));assert(byId('familySetMain').hidden);
@@ -429,6 +441,24 @@ d.querySelector('#nodes .node[data-node="uncle-wife"] [data-family-parents-new]'
 assert.match(byId('modalTitle').textContent,/Link parents’ family/);assert(!byId('savePartnerFamilyLink'));byId('linkAddParent').click();
 [...d.querySelectorAll('#directRelations button')].find(b=>b.textContent==='Father').click();assert(byId('keepFamilySeparate').checked);byId('closeModal').click();
 console.log('PASS: in-married spouse link without parents, lineage brother not incorrectly separated; exact relationship highlight.');
+
+const albumPositions=execute("JSON.stringify(positions)"),albumData=execute("JSON.stringify(members)"),albumCalls=calls.length;
+byId('appearanceOpen').click();d.querySelector('[data-card-style-choice="album"]').click();byId('doneAppearance').click();
+assert.equal(d.documentElement.dataset.cardStyle,'album');
+const albumWife=d.querySelector('#nodes .node[data-node="uncle-wife"]');
+assert(albumWife.querySelector('.album-link-trigger'));
+assert(!albumWife.querySelector('.node-card-info .family-portals'));
+assert(albumWife.querySelector('.album-family-slot [data-family-parents-new]'));
+assert.equal(albumWife.querySelector('.node-photo-box').textContent.trim(),'');
+albumWife.querySelector('.album-link-trigger').click();
+assert.equal(execute("selected"),'uncle-wife');assert.equal(albumWife.querySelector('.node-expand').hasAttribute('inert'),false);
+assert.equal(d.activeElement.dataset.familyParentsNew,'uncle-wife');
+albumWife.querySelector('.album-family-slot [data-family-parents-new]').click();assert.match(byId('modalTitle').textContent,/Link parents’ family/);byId('closeModal').click();
+assert.equal(execute("JSON.stringify(positions)"),albumPositions);assert.equal(execute("JSON.stringify(members)"),albumData);assert.equal(calls.length,albumCalls);
+byId('appearanceOpen').click();byId('resetCardStyle').click();byId('doneAppearance').click();
+assert(albumWife.querySelector('.node-card-info [data-family-parents-new]'));assert(!albumWife.querySelector('.album-family-slot .family-portals'));
+console.log('PASS: Album View keeps photo clear, moves existing linked-family controls into the focused card, accessible focus and reset without writes.');
+
 w.matchMedia=q=>({matches:false,addEventListener(){},removeEventListener(){}});byId('familySuperQuick').click();
 assert(!byId('superNavigator').hidden,'desktop opens explorer beside canvas');assert(byId('superMembers').querySelector('[data-super-member="uncle-wife"]'));
 byId('superNavigatorClose').click();assert(byId('superNavigator').hidden);assert(execute("familyScope.overview"));
@@ -443,7 +473,7 @@ w.localStorage.removeItem(localKey+':links');w.localStorage.removeItem(localKey+
 execute("setLocked(true);setLocked(false);applyRemoteData({members:"+JSON.stringify(addFixture)+"});setView('tree')");
 // Shared card visual tokens are local-only: layout, member data and API calls unchanged.
 const styleBefore=execute("JSON.stringify(members)"),posBefore=execute("JSON.stringify(positions)"),apiBefore=calls.length;
-byId('appearanceOpen').click();const styleButtons=d.querySelectorAll('[data-card-style-choice]');assert.equal(styleButtons.length,4);
+byId('appearanceOpen').click();const styleButtons=d.querySelectorAll('[data-card-style-choice]');assert.equal(styleButtons.length,5);
 d.querySelector('[data-card-style-choice="ticket"]').click();assert.equal(d.documentElement.dataset.cardStyle,'ticket');
 assert.equal(JSON.parse(w.localStorage.getItem('hierarchy-appearance-v1')).cardStyle,'ticket');
 assert.equal(execute("JSON.stringify(positions)"),posBefore);assert.equal(execute("JSON.stringify(members)"),styleBefore);assert.equal(calls.length,apiBefore);
@@ -451,7 +481,7 @@ d.querySelector('[data-theme-choice="light"]').click();assert.equal(d.documentEl
 d.querySelector('[data-card-style-choice="certificate"]').click();assert.equal(d.documentElement.dataset.cardStyle,'certificate');
 byId('resetCardStyle').click();assert.equal(d.documentElement.dataset.cardStyle,'gallery');assert.equal(d.documentElement.dataset.theme,'light');assert.equal(calls.length,apiBefore);
 byId('doneAppearance').click();
-console.log('PASS: four common card styles, persisted local-only tokens, theme independence, no member/API or layout changes.');
+console.log('PASS: five common card styles, persisted local-only tokens, theme independence, no member/API or layout changes.');
 // Exact calendar date support through the existing owner save workflow.
 let savedDateMember=null;w.HierarchyCloud.saveMember=async payload=>{savedDateMember=payload.member;return {members:structuredClone(payload.allMembers)}};
 w.HierarchyCloud.canContribute=()=>true;w.HierarchyCloud.isOwner=()=>true;

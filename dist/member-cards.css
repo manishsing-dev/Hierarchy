@@ -40,3 +40,23 @@
 .node .portrait-slot{inset:var(--hc-photo-inset);width:auto;height:auto;overflow:hidden;border-radius:calc(var(--hc-radius)*.52)}
 .node .node-name,:root[data-theme="light"] .node .node-name{font-family:var(--hc-title-font);letter-spacing:var(--hc-title-spacing);text-transform:var(--hc-title-transform)}
 .node .node-footer-tools{border-top:var(--hc-divider)}
+
+/* Album View: full photo, compact caption, and existing linked-family actions in the focused card. */
+.album-link-trigger,.album-family-slot:empty{display:none}
+:root[data-card-style="album"] .node .node-photo-box{height:var(--hc-photo-ratio);flex:0 0 var(--hc-photo-ratio);transition:none}
+:root[data-card-style="album"] .node .node-card-info{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:20px 22px 22px;gap:0 5px;padding:6px 8px;align-content:center}
+:root[data-card-style="album"] .node .node-primary-row,:root[data-card-style="album"] .node .node-text{display:contents}
+:root[data-card-style="album"] .node .node-name{display:block;grid-column:1/-1;grid-row:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:17px;line-height:20px}
+:root[data-card-style="album"] .node[data-variant="memorial"] .node-name{grid-column:1}
+:root[data-card-style="album"] .node .node-memorial{grid-column:2;grid-row:1;justify-self:end;padding:2px 5px;font-size:10px}
+:root[data-card-style="album"] .node .node-role,:root[data-card-style="album"] .node .node-years{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0;grid-column:1;align-self:center}
+:root[data-card-style="album"] .node .node-role{grid-row:2}
+:root[data-card-style="album"] .node .node-years{grid-row:3}
+:root[data-card-style="album"] .node .node-footer-tools{grid-column:2;grid-row:2/4;display:flex;gap:4px;align-items:center}
+:root[data-card-style="album"] .node .node-footer-tools button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;padding:0;border-radius:12px;background:var(--member-action);color:var(--member-ink);border:1px solid var(--member-line);pointer-events:auto}
+:root[data-card-style="album"] .node .node-footer-tools button span{display:none}
+:root[data-card-style="album"] .node .album-link-trigger{border-color:#a185d888!important}
+:root[data-card-style="album"] .node .album-family-slot:not(:empty){display:block;padding-bottom:3px}
+:root[data-card-style="album"] .node .album-family-slot .family-portals{grid-template-columns:1fr}
+:root[data-card-style="album"] .node .album-family-slot .family-portal{min-height:44px}
+:root[data-card-style="album"] .node .node-dot{display:none}

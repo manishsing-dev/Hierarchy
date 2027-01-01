@@ -237,3 +237,12 @@ test('in-married spouses, including those without recorded parents, get a parent
  assert.equal(lineageRole(people,'elsewhere',scope),'other');
  assert.equal(lineageRole(people,'uncle-wife',null),'unknown');
 });
+
+test('focused connection follows only the exact co-parent group descendants and reciprocal boundary partners',()=>{
+ const people=[{id:'a',gen:0,parents:[],spouse:'b'},{id:'b',gen:0,parents:[],spouse:'a'},{id:'x',gen:0,parents:[]},{id:'joint',gen:1,parents:['b','a'],spouse:'mate'},{id:'mate',gen:1,parents:['x'],spouse:'joint'},{id:'other',gen:1,parents:['a','x']},{id:'otherchild',gen:2,parents:['other']},{id:'grand',gen:2,parents:['joint','mate']},{id:'step',gen:2,parents:['mate']}];
+ const module=require('../dist/family-views.js'),highlight=require('../dist/relationship-highlight.js');
+ const parent=module.connectionScope(highlight.group('parent',['a','b'],['joint'])),partner=module.connectionScope(highlight.group('partner',['a','b']));
+ for(const scope of [parent,partner])assert.deepEqual(module.describe(people,scope,['mate']).members.map(p=>p.id).sort(),['a','b','grand','joint','mate']);
+ assert.equal(module.describe(people,{...partner,connection:{kind:'partner',parents:['a','x']}}).members.length,0);
+ assert.equal(module.connectionScope({kind:'parent',key:'invalid'}),null);
+});

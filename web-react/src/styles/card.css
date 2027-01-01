@@ -64,3 +64,21 @@
 .member-card__caption small{color:var(--hc-muted)}
 .member-card__tools{border-top:var(--hc-divider)}
 .member-card__open,.member-card .portal-badge{background:var(--hc-action);color:var(--hc-ink);border-color:var(--hc-line)}
+
+:root[data-card-style="album"] .member-card{overflow:visible}
+:root[data-card-style="album"] .member-card.is-selected{z-index:5}
+:root[data-card-style="album"] .member-card .member-card__media{height:var(--hc-photo-ratio);flex:0 0 var(--hc-photo-ratio);transition:none}
+:root[data-card-style="album"] .member-card__info{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:20px 22px 22px;gap:0 5px;padding:6px 8px;align-content:center;border-radius:0 0 var(--hc-radius) var(--hc-radius)}
+:root[data-card-style="album"] .member-card__caption,:root[data-card-style="album"] .member-card__caption>div{display:contents}
+:root[data-card-style="album"] .member-card__caption strong{display:block;grid-column:1/-1;grid-row:1;font-size:17px;line-height:20px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+:root[data-card-style="album"] .member-card[data-variant="memorial"] .member-card__caption strong{grid-column:1}
+:root[data-card-style="album"] .member-card__memorial{grid-column:2;grid-row:1;justify-self:end;padding:2px 5px;font-size:10px}
+:root[data-card-style="album"] .member-card__caption small{display:block;grid-column:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:0;align-self:center}
+:root[data-card-style="album"] .member-card__caption small:first-of-type{grid-row:2}
+:root[data-card-style="album"] .member-card__caption small:nth-of-type(2){grid-row:3}
+:root[data-card-style="album"] .member-card__tools{grid-column:2;grid-row:2/4;display:flex;gap:4px;align-items:center}
+:root[data-card-style="album"] .member-card__tools button{display:grid;place-items:center;width:44px;height:44px;min-width:44px;padding:0;border-radius:12px}
+:root[data-card-style="album"] .member-card__tools button span{display:none}
+:root[data-card-style="album"] .member-card__tools .album-link-trigger{border-color:#a185d888}
+:root[data-card-style="album"] .member-card__portals{position:absolute;top:100%;left:0;right:0;display:grid;grid-template-columns:1fr;max-height:180px;overflow:auto;padding:7px;border-radius:0 0 12px 12px;background:var(--hc-surface);border:1px solid var(--hc-line);pointer-events:auto}
+:root[data-card-style="album"] .member-card__portals button{min-height:44px}

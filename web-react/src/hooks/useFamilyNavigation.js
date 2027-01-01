@@ -1,3 +1,4 @@
+import {connectionScope} from '../domain/connectionFocus.js';
 import {useMemo,useState} from 'react';
 import {describe,rootScope,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeForMember,repairMainRoots,familyLink,householdForMember,mainLineageForMember,suggestMainHousehold} from '../domain/familyGraph.js';
 export function useFamilyNavigation(members){
@@ -14,7 +15,7 @@ export function useFamilyNavigation(members){
  const links=useMemo(()=>savedLinks.map(id=>familyLink(members,id)).filter(Boolean),[savedLinks,members]);
  const primary=useMemo(()=>{
   const projection=describe(members,main.scope,savedLinks,anchors,lineage);
-  if(main.scope?.overview)return projection;
+  if(main.scope?.overview||main.scope?.connection)return projection;
   for(const link of links){
    if(!projection.visible.has(link.bridge)||main.scope?.stopAt?.includes(link.bridge))continue;
    const entries=projection.portals.get(link.bridge)||[];
@@ -46,8 +47,9 @@ export function useFamilyNavigation(members){
  function all(){setTrail([]);setAhead([]);setMain({scope:links.length?homeScope:null,selected:null});setDrawer(null);setDrawerTrail([]);setDrawerAhead([])}
  function home(){remember();setMain({scope:homeScope,selected:null});setDrawer(null);setDrawerTrail([]);setDrawerAhead([])}
  function superCanvas(){if(!main.scope?.overview)openFull({overview:true,roots:[],include:[],stopAt:[]})}
+ function focusConnection(group){const scope=connectionScope(group);if(main.scope?.overview&&scope)openFull(scope)}
  function setHome(){
-  if(!main.scope||main.scope.overview||main.scope.include?.length)return;
+  if(!main.scope||main.scope.overview||main.scope.connection||main.scope.include?.length)return;
   setLineage(null);const roots=repairMainRoots(members,main.scope.roots,savedLinks,anchors);setHomeRoots(roots);setMain(prev=>({...prev,scope:{...rootScope(roots),main:true}}));
  }
  function select(id,fromDrawer=false){
@@ -72,6 +74,6 @@ export function useFamilyNavigation(members){
  function promoteDrawer(){
   if(drawer)openFull(drawer.scope,drawer.selected);
  }
- return {main,drawer,primary,secondary,openMode,setOpenMode,homeRoots,setHome,home,all,superCanvas,back,forward,canBack:trail.length>0,canForward:ahead.length>0,
+ return {main,drawer,primary,secondary,openMode,setOpenMode,homeRoots,setHome,home,all,superCanvas,focusConnection,back,forward,canBack:trail.length>0,canForward:ahead.length>0,
   openFull,openPortal,saveLink,forgetLink,useHouseholdMain,useLineageMain,ambiguous:suggestMainHousehold(members,savedLinks,anchors).ambiguous,links,select,drawerBack,drawerForward,canDrawerForward:drawerAhead.length>0,closeDrawer:()=>{setDrawer(null);setDrawerTrail([]);setDrawerAhead([])},promoteDrawer};
 }

@@ -150,3 +150,12 @@ test('Super Canvas fits a large synthetic 150-member combined graph without same
  assert.equal(connectors(graph.members,layout.positions).partnerships.length,60);
  const scale=Math.min((320-18)/layout.width,(500-28)/layout.height,1.16);assert(scale>0&&scale<.22);
 });
+
+test('focused relationship projection matches legacy, excludes other co-parent lines and survives stale pair',async()=>{
+ const {connectionScope,connectionProjection}=await import('../src/domain/connectionFocus.js');
+ const people=[{id:'a',parents:[],spouse:'b'},{id:'b',parents:[],spouse:'a'},{id:'x',parents:[]},{id:'joint',parents:['a','b'],spouse:'mate'},{id:'mate',parents:['x'],spouse:'joint'},{id:'other',parents:['a','x']},{id:'grand',parents:['joint','mate']},{id:'step',parents:['mate']}];
+ const group={kind:'parent',key:JSON.stringify(['parent',['a','b'],['joint']]),ids:['a','b','joint']};
+ const scope=connectionScope(group);
+ assert.deepEqual(connectionProjection(people,scope.connection).members.map(p=>p.id).sort(),['a','b','grand','joint','mate']);
+ assert.equal(connectionProjection(people,{kind:'partner',parents:['a','x']}).members.length,0);
+});

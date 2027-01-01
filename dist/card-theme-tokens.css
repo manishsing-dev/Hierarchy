@@ -40,3 +40,15 @@
 .card-style-preview i svg{width:28px;height:28px;display:block}
 .card-style-preview[data-style="gallery"]{--hc-surface:#191a2a;--hc-ink:#f8f6ff;--hc-muted:#c5c0d5;--hc-line:#ffffff26;--hc-radius:26px;--hc-title-font:inherit;--hc-title-spacing:-.015em;--hc-title-transform:none;--hc-divider:0px solid transparent}
 :root[data-theme="light"] .card-style-preview[data-style="gallery"]{--hc-surface:#fff;--hc-ink:#282238;--hc-muted:#675e77;--hc-line:#dcd4e8}
+
+/* Album View keeps the same 276 × 416 geometry: 80% of the inner body is portrait. */
+:root[data-card-style="album"],.card-style-preview[data-style="album"]{
+ --hc-radius:22px;--hc-photo-radius:17px 17px 7px 7px;--hc-photo-inset:0px;--hc-photo-ratio:80%;
+ --hc-surface:#20201f;--hc-ink:#fbf6ee;--hc-muted:#d0c7b9;--hc-action:#32302b;--hc-line:#ffffff29;--hc-frame:#35332f;
+ --hc-title-font:inherit;--hc-title-spacing:-.02em;--hc-divider:0px solid transparent;
+}
+:root[data-theme="light"][data-card-style="album"],:root[data-theme="light"] .card-style-preview[data-style="album"]{
+ --hc-surface:#fffdf8;--hc-ink:#292622;--hc-muted:#6c6458;--hc-action:#f1eee8;--hc-line:#d9d2c7;--hc-frame:#e6e1d8;
+}
+.card-style-preview[data-style="album"]{height:116px;gap:2px}
+.card-style-preview[data-style="album"] i{flex:1;min-height:0}

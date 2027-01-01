@@ -1,3 +1,4 @@
+import {connectionProjection} from './connectionFocus.js';
  function index(members){
   const byId=new Map(members.map(p=>[p.id,p])),children=new Map(members.map(p=>[p.id,[]]));
   for(const p of members)for(const parent of new Set(p.parents||[]))if(parent!==p.id&&children.has(parent))children.get(parent).push(p.id);
@@ -145,6 +146,7 @@
  }
  function describe(members,scope,linkedIds=[],anchors=[],lineage=null){
   // Explicit combined overview bypasses navigation-only boundaries, never writes records.
+  if(scope?.connection)return connectionProjection(members,scope.connection);
   if(scope?.overview===true)return {valid:true,overview:true,recovered:false,visible:new Set(members.map(p=>p.id)),portals:new Map(),members:members.slice()};
   if(scope?.main){const repaired=repairMainRoots(members,scope.roots,linkedIds,anchors,lineage);if(repaired.length)scope={...scope,roots:repaired}}
   const graph=index(members),baseRegions=separatedRegions(graph,linkedIds,anchors,lineage),regions=scope?.main?mainCompatibleRegions(graph,baseRegions,scope.roots):baseRegions,valid=!!scope&&existing(scope.roots,graph).length>0;
@@ -284,6 +286,7 @@ export function rootScope(roots){return {roots:[...roots],include:[],stopAt:[]}}
 export function scopeName(members,scope){
  if(!scope)return "All relatives";
  if(scope.overview===true)return "Super Canvas · all families";
+ if(scope.connection)return "Focused branch · "+scope.connection.parents.map(id=>members.find(p=>p.id===id)?.name).filter(Boolean).join(" & ");
  const byId=new Map(members.map(person=>[person.id,person]));
  const linked=scope.linkKey?familyLink(members,scope.linkKey):null;if(linked?.kind==='partner')return "Family of "+byId.get(linked.partner)?.name+" · linked through "+byId.get(linked.bridge)?.name;
  const bridge=byId.get(scope.include?.[0]);

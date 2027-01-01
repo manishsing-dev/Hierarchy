@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 const key='hierarchy-react-preview-theme';
 const cardKey='hierarchy-react-card-style';
-export const cardStyles={gallery:'Gallery',ticket:'Heritage ticket',certificate:'Certificate',minimal:'Minimal'};
+export const cardStyles={gallery:'Gallery',ticket:'Heritage ticket',certificate:'Certificate',minimal:'Minimal',album:'Album View'};
 function initialCard(){try{const v=localStorage.getItem(cardKey);if(Object.hasOwn(cardStyles,v))return v}catch{}return 'gallery'}
 function initial(){
  try{const v=localStorage.getItem(key);if(v==='light'||v==='dark'||v==='system')return v}catch{}

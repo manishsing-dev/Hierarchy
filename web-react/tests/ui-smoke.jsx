@@ -38,6 +38,14 @@ assert(q('.studio-shell').hasAttribute('inert'));
 const svgIds=qa('svg [id]').map(el=>el.id);assert.equal(new Set(svgIds).size,svgIds.length,'SVG gradient IDs are unique in both canvases');
 await click(q('[aria-label="Close linked family drawer"]'));assert(!q('.family-drawer'));
 assert(!q('.studio-shell').hasAttribute('inert'));assert(portal());
+
+const albumSelect=q('#card-style');await act(async()=>{albumSelect.value='album';albumSelect.dispatchEvent(new w.Event('change',{bubbles:true}))});
+assert.equal(document.documentElement.dataset.cardStyle,'album');assert.equal(w.localStorage.getItem('hierarchy-react-card-style'),'album');
+assert.equal(q('.studio-shell [data-person="mother"]').style.height,'416px');
+await click(q('[aria-label="Linked families of Jordan Taylor"]'));assert(portal());assert.equal(document.activeElement,portal());
+await click(portal());assert(q('.family-drawer [data-person="mg-a"]'));await click(q('[aria-label="Close linked family drawer"]'));
+await act(async()=>{albumSelect.value='gallery';albumSelect.dispatchEvent(new w.Event('change',{bubbles:true}))});assert(portal());
+
 await openNav();const full=qa('.segmented button').find(b=>b.textContent==='Full canvas');await click(full);await closeNav();await click(portal());
 assert(!q('.family-drawer'));assert(q('.studio-shell [data-person="mg-a"]'));
 await openNav();await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
@@ -70,6 +78,14 @@ assert(!q('.studio-shell .portal-badge'));assert.match(q('.tree-panel__head h2')
 assert(q('.super-explorer'));const overviewSearch=q('#super-explorer-search');await act(async()=>{overviewSearch.value='';overviewSearch.dispatchEvent(new w.Event('input',{bubbles:true}))});assert(qa('.super-explorer-members button').length>3);
 await click(q('[aria-label="Hide tree navigator"]'));assert(!q('.super-explorer'));await click(qa('.tree-controls button').find(b=>b.textContent==='Explore'));assert(q('.super-explorer'));
 const hit=q('line[data-ribbon-hit]');assert(hit);await click(hit);assert.equal(qa('.studio-shell .super-connected').length,2);assert(q('.super-highlight-status'));await click(qa('.super-highlight-status button').find(b=>b.textContent==='Clear'));assert(!q('.super-connected'));
+
+const overviewCount=qa('.studio-shell .member-card').length;
+const branchHit=q('path[data-ribbon-hit]');assert(branchHit);await act(async()=>branchHit.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true,cancelable:true})));
+assert.match(q('.tree-panel__head h2').textContent,/Focused branch/);assert(qa('.studio-shell .member-card').length<overviewCount);
+await click(qa('.tree-controls button').find(b=>b.textContent.includes('Super Canvas')));assert.equal(qa('.studio-shell .member-card').length,overviewCount);
+await click(q('line[data-ribbon-hit]'));await click(qa('.super-highlight-status button').find(b=>b.textContent==='Open branch'));assert.match(q('.tree-panel__head h2').textContent,/Focused branch/);
+await click(qa('.tree-controls button').find(b=>b.textContent.includes('Super Canvas')));assert.equal(qa('.studio-shell .member-card').length,overviewCount);
+
 
 await openNav();assert(qa('.family-sidebar button').find(b=>b.textContent.includes('Set as main family')).disabled);await closeNav();
 await click(qa('.tree-controls button').find(b=>b.textContent==='Exit overview'));assert(!q('.studio-shell [data-person="child"]'));

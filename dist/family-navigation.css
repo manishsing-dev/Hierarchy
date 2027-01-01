@@ -57,3 +57,6 @@
 .super-highlight-bar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;max-width:92%;padding:8px 12px;border-radius:14px;background:var(--panel);border:1px solid #f5b942;color:var(--text);font-size:12px;box-shadow:var(--shadow)}
 .super-highlight-bar[hidden]{display:none!important}
 .super-highlight-bar .subtle-btn{min-height:36px;white-space:nowrap}
+
+.super-highlight-bar{flex-wrap:wrap;justify-content:center}
+.super-highlight-bar button{min-height:40px}

@@ -14,7 +14,7 @@ export function FamilySidebar({members,navigation,mobile,onClose,preview=true}){
   <Button onClick={()=>{navigation.all();onClose()}}>{navigation.links.length?'⌘ Main canvas':'⌘ All relatives'}</Button>
   <Button onClick={()=>{navigation.superCanvas();onClose()}}>⌘ Super Canvas · all families</Button>
   <Button onClick={()=>{navigation.back();onClose()}} disabled={!navigation.canBack}>‹ Previous tree</Button><Button onClick={()=>{navigation.forward();onClose()}} disabled={!navigation.canForward}>Next tree ›</Button>
-  <Button onClick={navigation.setHome} disabled={!navigation.main.scope||navigation.main.scope.overview||!!navigation.main.scope.include?.length}>★ Set as main family</Button>
+  <Button onClick={navigation.setHome} disabled={!navigation.main.scope||navigation.main.scope.overview||!!navigation.main.scope.connection||!!navigation.main.scope.include?.length}>★ Set as main family</Button>
   {navigation.ambiguous&&<p className="muted">Choose your main household from a member profile. Older ambiguous shortcuts won’t hide people.</p>}
   {navigation.main.scope?.linkKey&&!navigation.main.scope.linkKey.startsWith('partner:')&&<Button variant="accent" onClick={()=>{navigation.useLineageMain(navigation.main.scope.linkKey);onClose()}}>★ Make this lineage main</Button>}
   <h3>Open linked family</h3>
