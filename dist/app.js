@@ -225,67 +225,18 @@ function mixColors(colors){const a=colors.map(rgb);return hex([0,1,2].map(i=>a.r
 function updateAppearance(){setThemeAttribute();saveAppearance();const colors=paletteColors[appearancePrefs.palette];document.documentElement.style.setProperty('--ribbon-swatch','linear-gradient(90deg,'+colors.join(',')+')');prepareConnections();updateTransform();renderInspector();if(view==='tree')wakeFlow()}
 prefersLight.addEventListener('change',()=>{if(appearancePrefs.theme==='system')updateAppearance()});
 function prepareConnections(){
-  cords=[];partnerships=[];memberSwatches=new Map();window.__hierarchyBrackets=[];let groups=new Map();
-  const brackets=window.__hierarchyBrackets;
+  cords=[];partnerships=[];memberSwatches=new Map();let groups=new Map();
   members.forEach(p=>{let ids=(p.parents||[]).filter(id=>positions[id]).sort();if(ids.length){const key=ids.join('|');if(!groups.has(key))groups.set(key,{ids,kids:[]});groups.get(key).kids.push(p.id)}});
-  function addPath(a,b,path,pts,colors,phase,lit=true){
-    if(route.length&&!lit)return;
-    let samples=[{...pts[0],d:0}],length=0,prev=pts[0];
-    for(let i=1;i<pts.length;i++){length+=Math.hypot(pts[i].x-prev.x,pts[i].y-prev.y);samples.push({...pts[i],d:length});prev=pts[i]}
-    const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
-    cords.push({a,b,path,colors:colors.map(adaptColor),phase,weight:1,length:Math.max(1,length),samples,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)});
-  }
-  function cord(a,b,colors,phase,weight=1,lit=true){
+  function cord(a,b,colors,phase,lit=true){
     if(route.length&&!lit)return;
     const dy=b.y-a.y;
-    const c1={x:a.x,y:a.y+dy*.52},c2={x:b.x,y:b.y-dy*.52};
+    const c1={x:a.x,y:a.y+dy*.54},c2={x:b.x,y:b.y-dy*.54};
     const path=new Path2D();path.moveTo(a.x,a.y);path.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,b.x,b.y);
-    const pts=[];for(let i=0;i<=48;i++)pts.push(bezier({a,b,c1,c2},i/48));
-    addPath(a,b,path,pts,colors,phase,lit);
-  }
-  // Single non-overlapping architectural family bracket (stem + ONE shared rail + rounded outer corners + crisp interior drops).
-  function addFamilyBracket(stemTop,railY,kids,color,phase){
-    const path=new Path2D();
-    const xs=[stemTop.x,...kids.map(k=>k.cx)];
-    const minX=Math.min(...xs),maxX=Math.max(...xs),minY=stemTop.y,maxY=Math.max(...kids.map(k=>k.y));
-    const r=Math.max(6,Math.min(18,Math.abs(railY-stemTop.y)/2,Math.abs(kids[0].y-railY)/2));
-    // Vertical stem from parent/couple midpoint straight down to the rail.
-    path.moveTo(stemTop.x,stemTop.y);
-    path.lineTo(stemTop.x,railY);
-    if(maxX-minX<2){
-      path.lineTo(kids[0].cx,kids[0].y);
-    }else{
-      const leftCorner=kids.find(k=>Math.abs(k.cx-minX)<1&&Math.abs(k.cx-stemTop.x)>r);
-      const rightCorner=kids.find(k=>Math.abs(k.cx-maxX)<1&&Math.abs(k.cx-stemTop.x)>r);
-      const railStart=leftCorner?minX+r:minX;
-      const railEnd=rightCorner?maxX-r:maxX;
-      // Single continuous horizontal rail segment — NEVER stroked more than once.
-      path.moveTo(railStart,railY);
-      path.lineTo(railEnd,railY);
-      if(leftCorner){
-        path.moveTo(minX+r,railY);
-        path.quadraticCurveTo(minX,railY,minX,railY+r);
-        path.lineTo(leftCorner.cx,leftCorner.y);
-      }
-      if(rightCorner){
-        path.moveTo(maxX-r,railY);
-        path.quadraticCurveTo(maxX,railY,maxX,railY+r);
-        path.lineTo(rightCorner.cx,rightCorner.y);
-      }
-      for(const k of kids){
-        if(k===leftCorner||k===rightCorner)continue;
-        if(Math.abs(k.cx-stemTop.x)<1){path.moveTo(k.cx,railY);path.lineTo(k.cx,k.y)}
-        else{path.moveTo(k.cx,railY);path.lineTo(k.cx,k.y)}
-      }
-    }
-    const col=adaptColor(color);
-    brackets.push({path,color:col,phase,minX,maxX,minY,maxY,stemTop,railY});
-    // Also register lightweight segment metadata for hit/trace consumers.
-    for(const k of kids){
-      const sp=new Path2D();sp.moveTo(stemTop.x,stemTop.y);sp.lineTo(stemTop.x,railY);sp.lineTo(k.cx,railY);sp.lineTo(k.cx,k.y);
-      const pts=[{x:stemTop.x,y:stemTop.y},{x:stemTop.x,y:railY},{x:k.cx,y:railY},{x:k.cx,y:k.y}];
-      addPath(stemTop,{x:k.cx,y:k.y},sp,pts,[color,color],phase,true);
-    }
+    const c={a,b,c1,c2,path,colors:colors.map(adaptColor),phase,weight:1,minX:Math.min(a.x,b.x,c1.x,c2.x),maxX:Math.max(a.x,b.x,c1.x,c2.x),minY:Math.min(a.y,b.y,c1.y,c2.y),maxY:Math.max(a.y,b.y,c1.y,c2.y)};
+    // Equal-distance samples keep the flowing gradient moving evenly along each ribbon.
+    let samples=[{...a,d:0}],length=0,prev=a;
+    for(let i=1;i<=48;i++){const p=bezier(c,i/48);length+=Math.hypot(p.x-prev.x,p.y-prev.y);samples.push({...p,d:length});prev=p}
+    c.length=Math.max(1,length);c.samples=samples;cords.push(c);
   }
   if(route.length>1){
     route.slice(1).forEach((hop,i)=>{
@@ -297,8 +248,8 @@ function prepareConnections(){
     });
     return;
   }
-  const branchPalette=paletteColors[appearancePrefs.palette]||paletteColors.rainbow;
   let n=0;
+  // Sort left-to-right per generation so each family branch gets a distinct painterly ribbon palette.
   const orderedGroups=[...groups.values()].map(g=>{
     const ps=g.ids.map(id=>positions[id]).filter(Boolean).sort((a,b)=>a.cx-b.cx);
     const ks=g.kids.map(id=>positions[id]).filter(Boolean).sort((a,b)=>a.cx-b.cx);
@@ -306,32 +257,35 @@ function prepareConnections(){
   }).sort((a,b)=>a.gen-b.gen||a.minX-b.minX);
   orderedGroups.forEach(({ps,ks})=>{
     if(!ps.length||!ks.length)return;
-    const py=Math.max(...ps.map(p=>p.y+p.h)),ky=Math.min(...ks.map(k=>k.y));
-    const branchColor=appearancePrefs.palette==='members'?memberColor(get(ps[0].id),branchPalette[n%branchPalette.length]):branchPalette[n%branchPalette.length];
-    ps.forEach(p=>memberSwatches.set(p.id,branchColor));ks.forEach(k=>{if(!memberSwatches.has(k.id))memberSwatches.set(k.id,branchColor)});
-    const gap=ky-py,railY=py+gap*.50;
-    const bridged=ps.length===2&&ps[0].g===ps[1].g&&get(ps[0].id)?.spouse===ps[1].id&&ps[1].x-(ps[0].x+ps[0].w)<=104;
+    const py=Math.max(...ps.map(p=>p.y+p.h)),ky=Math.min(...ks.map(k=>k.y)),theme=paletteTheme(n);
+    const incoming=ps.map((p,i)=>memberColor(get(p.id),theme.in[i%theme.in.length]));
+    const outgoing=ks.map((k,i)=>memberColor(get(k.id),theme.out[i%theme.out.length]));
+    ps.forEach((p,i)=>memberSwatches.set(p.id,incoming[i]));
+    ks.forEach((k,i)=>{if(!memberSwatches.has(k.id))memberSwatches.set(k.id,outgoing[i])});
+    const personalized=appearancePrefs.palette==='members'||[...ps,...ks].some(p=>validColor(get(p.id)?.connectionColor));
+    const merge=personalized?(ks.length===1?outgoing[0]:mixColors([...incoming,...outgoing])):theme.merge;
+    const linked=(p,k)=>routeEdge(p.id,k.id);
+    if(route.length&&!ps.some(p=>ks.some(k=>linked(p,k))))return;
+    const gap=ky-py;
     if(ky<=py){
-      ps.forEach(p=>ks.forEach(k=>cord({x:p.cx,y:p.y+p.h},{x:k.cx,y:k.y},[branchColor,branchColor],n*.3)));
-    }else if(bridged){
-      const bridge={x:(ps[0].x+ps[0].w+ps[1].x)/2,y:ps[0].cy};
-      addFamilyBracket(bridge,railY,ks,branchColor,n*.35);
-    }else if(ps.length===1){
-      addFamilyBracket({x:ps[0].cx,y:ps[0].y+ps[0].h},railY,ks,branchColor,n*.35);
+      ps.forEach((p,i)=>ks.forEach((k,j)=>cord({x:p.cx,y:p.y+p.h},{x:k.cx,y:k.y},[incoming[i],outgoing[j]],n*.3)));
+    }else if(ps.length===1&&ks.length===1){
+      cord({x:ps[0].cx,y:ps[0].y+ps[0].h},{x:ks[0].cx,y:ks[0].y},[incoming[0],outgoing[0]],n*.3);
     }else{
-      const midX=(ps[0].cx+ps[ps.length-1].cx)/2;
-      const pRail=py+gap*.30;
-      const upPath=new Path2D();
-      upPath.moveTo(ps[0].cx,pRail);upPath.lineTo(ps[ps.length-1].cx,pRail);
-      for(const p of ps){upPath.moveTo(p.cx,p.y+p.h);upPath.lineTo(p.cx,pRail)}
-      brackets.push({path:upPath,color:adaptColor(branchColor),phase:n*.3,minX:ps[0].cx,maxX:ps[ps.length-1].cx,minY:py,maxY:pRail});
-      addFamilyBracket({x:midX,y:pRail},py+gap*.58,ks,branchColor,n*.4);
+      // Both parents pour lush symmetric ribbons into a short uniform-width stem before fanning into children.
+      const parentCenter=ps.reduce((a,p)=>a+p.cx,0)/ps.length;
+      const childCenter=(Math.min(...ks.map(k=>k.cx))+Math.max(...ks.map(k=>k.cx)))/2;
+      const waistX=ps.length===2?parentCenter:parentCenter*.45+childCenter*.55;
+      const stemTop={x:waistX,y:py+gap*.35},stemBot={x:waistX,y:py+gap*.51};
+      const inEnd=ps.length>1?stemTop:stemBot,outStart=ks.length>1?stemBot:stemTop;
+      ps.forEach((p,i)=>cord({x:p.cx,y:p.y+p.h},inEnd,[incoming[i],merge],n*.4,ks.some(k=>linked(p,k))));
+      if(ps.length>1&&ks.length>1)cord(stemTop,stemBot,[merge,merge],n*.4,ps.some(p=>ks.some(k=>linked(p,k))));
+      ks.forEach((k,i)=>cord(outStart,{x:k.cx,y:k.y},[merge,outgoing[i]],n*.4,ps.some(p=>linked(p,k))));
     }
     n++;
   });
   members.forEach(p=>{if(!p.spouse||p.id>p.spouse)return;const a=positions[p.id],b=positions[p.spouse];if(!a||!b||a.g!==b.g)return;const left=a.x<b.x?a:b,right=a.x<b.x?b:a;if(route.length?!routeEdge(left.id,right.id):right.x-left.x-left.w>104)return;
-    const col=memberSwatches.get(left.id)||memberSwatches.get(right.id)||memberColor(get(left.id),'#7c5ce6');
-    partnerships.push({x1:left.x+left.w,x2:right.x,y:left.cy,mid:(left.x+left.w+right.x)/2,colors:[adaptColor(col),adaptColor(col)]});
+    partnerships.push({x1:left.x+left.w,x2:right.x,y:left.cy,mid:(left.x+left.w+right.x)/2,colors:[adaptColor(memberColor(get(left.id),'#ab72d6')),adaptColor(memberColor(get(right.id),'#ab72d6'))]});
   });
 }
 function setupCanvases(){const v=$('viewport'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return false;const dpr=Math.min(devicePixelRatio||1,mobile()?1.35:2);
@@ -345,46 +299,52 @@ function drawBase(){
   const light=activeTheme()==='light';
   visibleCords=cords.filter(c=>c.maxX>=left&&c.minX<=right&&c.maxY>=top&&c.minY<=bottom);
   visiblePartners=partnerships.filter(p=>p.x2>=left&&p.x1<=right&&p.y>=top&&p.y<=bottom);
-  const items=(!route.length&&window.__hierarchyBrackets?.length)?window.__hierarchyBrackets.filter(b=>b.maxX>=left&&b.minX<=right&&b.maxY>=top&&b.minY<=bottom):null;
-  // Single-pass ambient halo — 100% uniform opacity, zero stacked darker rails or seams.
-  if(items){
-    ctx.lineWidth=light?7:10;ctx.globalAlpha=light?.09:.15;
-    for(const b of items){ctx.strokeStyle=b.color;ctx.stroke(b.path)}
-  }else{
-    ctx.lineWidth=10;ctx.globalAlpha=light?.08:.14;
-    for(const c of visibleCords){ctx.strokeStyle=c.colors[0];ctx.stroke(c.path)}
+  // Plush feathered glow halo underneath the lush flowing matte ribbons (no dark shadow knots).
+  for(const c of visibleCords){
+    const gradient=ctx.createLinearGradient(c.a.x,c.a.y,c.b.x+.0001,c.b.y+.0001);gradient.addColorStop(0,c.colors[0]);gradient.addColorStop(1,c.colors[1]);
+    ctx.strokeStyle=gradient;ctx.lineWidth=24;ctx.globalAlpha=light?.04:.05;ctx.stroke(c.path);
+    ctx.lineWidth=18;ctx.globalAlpha=light?.07:.09;ctx.stroke(c.path);
   }
   ctx.globalAlpha=1;
-  // Crisp horizontal partner bridge matching its family branch exactly.
+  // Clean horizontal partner bar uniting spouses — zero double-ring icon.
   for(const p of visiblePartners){
-    ctx.strokeStyle=p.colors[0];ctx.lineWidth=light?7:10;ctx.globalAlpha=light?.09:.15;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
-    ctx.lineWidth=light?3.2:3.6;ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
+    const g=ctx.createLinearGradient(p.x1,p.y,p.x2+.001,p.y);g.addColorStop(0,p.colors[0]);g.addColorStop(1,p.colors[1]);
+    ctx.strokeStyle=g;ctx.lineWidth=11;ctx.globalAlpha=light?.08:.12;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
+    ctx.lineWidth=4.2;ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
   }
 }
 function bezier(c,t){const u=1-t;return {x:u*u*u*c.a.x+3*u*u*t*c.c1.x+3*u*t*t*c.c2.x+t*t*t*c.b.x,y:u*u*u*c.a.y+3*u*u*t*c.c1.y+3*u*t*t*c.c2.y+t*t*t*c.b.y}}
 function ribbonGradient(ctx,c,now){
   const g=ctx.createLinearGradient(c.a.x,c.a.y,c.b.x+.0001,c.b.y+.0001),a=rgb(c.colors[0]),b=rgb(c.colors[1]);
-  const light=activeTheme()==='light';
-  for(let i=0;i<=8;i++){const t=i/8,dist=t*c.length+c.a.y*.5;
-    const wave=.5+.5*Math.sin(dist*.024-now*.0015+c.phase);
-    const gain=light?.97+.05*wave:.94+.10*wave,lift=light?3*wave:5*wave;
+  for(let i=0;i<=14;i++){const t=i/14,dist=t*c.length+c.a.y*.6;
+    const wave=.5+.5*Math.sin(dist*.034-now*.0019+c.phase);
+    const slow=.5+.5*Math.sin(dist*.016-now*.0011+c.phase*1.4);
+    const gain=.88+.14*wave+.06*slow,lift=2+4*wave;
     const values=a.map((v,k)=>Math.min(255,Math.round((v+(b[k]-v)*t)*gain+lift)));
     g.addColorStop(t,'rgb('+values.join(',')+')');
   }return g;
 }
-let lastFlowPaint=0;
+let grainTexture=null,lastFlowPaint=0;
+function noiseTile(){if(grainTexture)return grainTexture;const tile=document.createElement('canvas');tile.width=160;tile.height=160;const ctx=tile.getContext('2d'),img=ctx.createImageData(160,160);let seed=742871;
+  for(let i=0;i<img.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const n=(seed>>>8)&255;const value=n>132?255:0;img.data[i]=value;img.data[i+1]=value;img.data[i+2]=value;img.data[i+3]=Math.round(Math.abs(n-128)*.62)}
+  ctx.putImageData(img,0,0);return grainTexture=tile;
+}
 function paintFlow(now){
   if(view!=='tree'||document.hidden||!setupCanvases())return;
-  const ctx=screenContext('flowCanvas'),light=activeTheme()==='light';
+  const motion=!reduceMotion.matches;
+  lastFlowPaint=now;const t=motion?now:0,ctx=screenContext('flowCanvas');
+  // Thick lush matte-painted ribbons flowing smoothly from both parents through one clean waist.
   ctx.globalAlpha=1;
-  ctx.lineWidth=light?3.2:3.6;
-  if(!route.length&&window.__hierarchyBrackets?.length){
-    for(const b of window.__hierarchyBrackets){ctx.strokeStyle=b.color;ctx.stroke(b.path)}
-  }else{
-    const motion=!reduceMotion.matches,t=motion?now:0;
-    for(const c of visibleCords){ctx.strokeStyle=c.colors[0]===c.colors[1]?c.colors[0]:ribbonGradient(ctx,c,t);ctx.stroke(c.path)}
-  }
+  ctx.lineWidth=12.8;
+  for(const c of visibleCords){ctx.strokeStyle=ribbonGradient(ctx,c,t);ctx.stroke(c.path)}
   animateTrace(ctx,now);
+  ctx.setTransform(canvasDpr,0,0,canvasDpr,0,0);
+  const pattern=ctx.grainPattern||(ctx.grainPattern=ctx.createPattern(noiseTile(),'repeat'));
+  if(pattern){
+    const grainScale=Math.max(.75,Math.min(1.2,scale)),drift=motion?Math.floor(t*.009)%160:0;
+    pattern.setTransform(new DOMMatrix().translate(0,drift).scale(grainScale));
+    ctx.globalCompositeOperation='source-atop';ctx.globalAlpha=.42;ctx.fillStyle=pattern;ctx.fillRect(0,0,canvasW,canvasH);ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  }
 }
 function drawFlow(now){flowFrame=0;if(view!=='tree'||document.hidden||document.body.classList.contains('picker-open'))return;if(!baseFrame&&!(tourFrame&&flight)&&now-lastFlowPaint>8&&(!mobile()||now-lastFlowPaint>=28))paintFlow(now);if(!reduceMotion.matches)flowFrame=requestAnimationFrame(drawFlow)}
 
