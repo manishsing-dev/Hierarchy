@@ -357,7 +357,7 @@ function renderFamilySidebar(){
 
  $('familyAll').textContent=savedFamilyLinks.length?'⌘ Main canvas':'⌘ All relatives';$('familyAll').setAttribute('aria-current',familyScope?'false':'page');$('familySuper').setAttribute('aria-current',familyScope?.overview?'page':'false');$('familySuperQuick').setAttribute('aria-pressed',String(!!familyScope?.overview));$('familySuperQuick').textContent=familyScope?.overview?'⌂ Exit overview':familyScope?.connection?'‹ Super Canvas':'⌘ Super Canvas';$('familySuperQuick').setAttribute('aria-label',familyScope?.overview?'Return to previous family tree':'Open Super Canvas of all families');
  const canReturn=!!familyScope||familyTrail.length>0||familyAhead.length>0;
- $('familyViewStatus').textContent=familyScope?projection.members.length+' of '+members.length+' people · '+(projection.overview?'Combined view · no records merged · ':'')+(projection.recovered?'Conflicting shortcuts — choose a family · ':'')+(isMainScope()?'Main family · ':'')+familyScopeName(familyScope):canReturn?'All relatives · full tree':'';
+ $('familyViewStatus').textContent=familyScope?projection.members.length+' of '+members.length+' people · '+(projection.overview?'Combined view · no records merged · ':'')+(projection.recovered?'Conflicting shortcuts — choose a family · ':'')+(isMainScope()?'Main family · ':'')+familyScopeName(familyScope)+(projection.members.length<members.length&&!projection.overview?' · '+(members.length-projection.members.length)+' in linked families (Super Canvas shows all)':''):canReturn?'All relatives · full tree':'';
  $('familyViewStatus').hidden=!canReturn;
  $('familyReturn').hidden=!canReturn;$('familyReturn').disabled=!familyTrail.length&&!familyDrawerState;$('familyForward').hidden=!canReturn;$('familyForward').disabled=!familyAhead.length;$('familyHomeQuick').hidden=!mainRootsValid(familyHomeRoots)||isMainScope();
  if(panel.hidden)return;
@@ -395,7 +395,16 @@ function familyPortalMarkup(id){
  return '<div class="family-portals">'+(recommended?'<button type="button" class="family-portal" data-family-partner="'+esc(id)+'" aria-label="Link partner family of '+esc(get(recommended.partner)?.name)+'"><span class="family-portal-label">Partner’s household</span><strong class="family-portal-count">'+cardIcon('link')+' Link family</strong></button>':'')+(suggest?'<button type="button" class="family-portal family-separate-action" data-family-separate="'+esc(id)+'" aria-label="Separate parents’ family of '+esc(get(id)?.name)+'"><span class="family-portal-label">Parents’ family</span><strong class="family-portal-count">'+cardIcon('link')+' Link family</strong></button>':'')+(start?'<button type="button" class="family-portal family-separate-action" data-family-parents-new="'+esc(id)+'" aria-label="Link parents’ family of '+esc(get(id)?.name)+'"><span class="family-portal-label">Parents’ family</span><strong class="family-portal-count">'+cardIcon('link')+' Link family</strong></button>':'')+(saved?'<button type="button" class="family-portal" data-family-saved="'+esc(id)+'"><span class="family-portal-label">Linked family</span><strong class="family-portal-count">'+cardIcon('link')+' Open family</strong></button>':'')+entries.map(p=>'<button type="button" class="family-portal" data-family-bridge="'+esc(id)+'" data-family-kind="'+esc(p.kind)+'" title="'+esc(('Open '+portalLabel(p.kind))+' · '+p.count+' more people')+'" aria-label="'+esc('Open '+portalLabel(p.kind)+' of '+get(id)?.name+', '+p.count+' more people')+'"><span class="family-portal-label">'+portalLabel(p.kind)+'</span><span class="family-portal-count">'+cardIcon('link')+' '+p.count+' linked</span></button>').join('')+'</div>';
 }
 
-function avatar(p,extra=''){let style='',initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
+function nameInitials(name){
+ if(typeof Intl.Segmenter!=='function')return '';
+ const segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'});
+ return String(name||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>{
+  const first=segmenter.segment(word)[Symbol.iterator]().next().value?.segment||'';
+  const upper=first.toUpperCase();
+  return Array.from(segmenter.segment(upper)).length===1?upper:first;
+ }).join('');
+}
+function avatar(p,extra=''){let style='',initials=nameInitials(p?.name)||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
 function extractYear(v){const m=String(v||'').match(/\b(\d{4})\b/);return m?m[1]:String(v||'').trim()}
 function cardVariant(p){if(String(p.death||'').trim())return 'memorial';return p.terms==='m'?'male':p.terms==='f'?'female':'neutral'}
 function cardYears(p){const b=extractYear(p?.birth),d=extractYear(p?.death);if(b&&d)return b+'–'+d;if(b)return 'b. '+b;if(d)return 'd. '+d;return ''}
@@ -405,7 +414,8 @@ function cardIcon(name){
 }
 function cardMedia(p){
  if(safePhotoUrl(p?.photoUrl))return '<div class="avatar card-photo" style="background-image:url('+esc(p.photoUrl)+')" aria-hidden="true"></div>';
- return '<div class="avatar card-photo avatar-monogram" style="--card-tint:'+esc(autoColor(p?.id))+'" aria-hidden="true">'+cardIcon('person')+'</div>';
+ const initials=nameInitials(p?.name);
+ return '<div class="avatar card-photo avatar-monogram"'+(initials?' data-initials="'+esc(initials)+'"':'')+' style="--card-tint:'+esc(autoColor(p?.id))+'" aria-hidden="true">'+cardIcon('person')+'</div>';
 }
 function years(p){return p?.birth?(p.death?p.birth+' – '+p.death:p.birth+' – Present'):(p?.death?'Until '+p.death:'')}
 function parents(p){return (p?.parents||[]).map(get).filter(Boolean)}
@@ -673,10 +683,12 @@ function prepareConnections(){
       cord({x:ps[0].cx,y:ps[0].y+ps[0].h},{x:ks[0].cx,y:ks[0].y},[incoming[0],outgoing[0]],n*.3);
     }else{
       // Both parents pour lush symmetric ribbons into a short uniform-width stem before fanning into children.
+      // Gently stagger horizontal lane heights when sibling root groups share a gap so crossings stay readable.
       const parentCenter=ps.reduce((a,p)=>a+p.cx,0)/ps.length;
       const childCenter=(Math.min(...ks.map(k=>k.cx))+Math.max(...ks.map(k=>k.cx)))/2;
       const waistX=ps.length===2?parentCenter:parentCenter*.45+childCenter*.55;
-      const stemTop={x:waistX,y:py+gap*.35},stemBot={x:waistX,y:py+gap*.51};
+      const laneOffset=gap>=220?((n%3)-1)*.06:0;
+      const stemTop={x:waistX,y:py+gap*(.35+laneOffset)},stemBot={x:waistX,y:py+gap*(.51+laneOffset)};
       const inEnd=ps.length>1?stemTop:stemBot,outStart=ks.length>1?stemBot:stemTop;
       ps.forEach((p,i)=>cord({x:p.cx,y:p.y+p.h},inEnd,[incoming[i],merge],n*.4,ks.some(k=>linked(p,k))));
       if(ps.length>1&&ks.length>1)cord(stemTop,stemBot,[merge,merge],n*.4,ps.some(p=>ks.some(k=>linked(p,k))));
@@ -693,25 +705,26 @@ function setupCanvases(){const v=$('viewport'),w=v.clientWidth,h=v.clientHeight;
   return true;
 }
 function screenContext(id){const ctx=$(id).getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,$(id).width,$(id).height);ctx.setTransform(canvasDpr*scale,0,0,canvasDpr*scale,canvasDpr*tx,canvasDpr*ty);ctx.lineCap='round';ctx.lineJoin='round';return ctx}
+function ribbonZoomScale(){return Math.min(3.6,Math.max(1,.58/Math.max(.08,scale)))}
 function drawBase(){
   if(view!=='tree'||!setupCanvases())return;
-  const ctx=screenContext('connections'), margin=48/scale,left=-tx/scale-margin,right=(canvasW-tx)/scale+margin,top=-ty/scale-margin,bottom=(canvasH-ty)/scale+margin;
-  const light=activeTheme()==='light';
+  const ctx=screenContext('connections'), margin=120/scale,left=-tx/scale-margin,right=(canvasW-tx)/scale+margin,top=-ty/scale-margin,bottom=(canvasH-ty)/scale+margin;
+  const light=activeTheme()==='light',zs=ribbonZoomScale();
   visibleCords=cords.filter(c=>c.maxX>=left&&c.minX<=right&&c.maxY>=top&&c.minY<=bottom);
   visiblePartners=partnerships.filter(p=>p.x2>=left&&p.x1<=right&&p.y>=top&&p.y<=bottom);
   // Plush feathered glow halo underneath the lush flowing matte ribbons (no dark shadow knots).
   for(const c of visibleCords){
     const gradient=ctx.createLinearGradient(c.a.x,c.a.y,c.b.x+.0001,c.b.y+.0001);gradient.addColorStop(0,c.colors[0]);gradient.addColorStop(1,c.colors[1]);
-    ctx.strokeStyle=gradient;ctx.lineWidth=24;ctx.globalAlpha=light?.04:.05;ctx.stroke(c.path);
-    ctx.lineWidth=18;ctx.globalAlpha=light?.07:.09;ctx.stroke(c.path);
+    ctx.strokeStyle=gradient;ctx.lineWidth=24*zs;ctx.globalAlpha=light?.04:.05;ctx.stroke(c.path);
+    ctx.lineWidth=18*zs;ctx.globalAlpha=light?.07:.09;ctx.stroke(c.path);
   }
   ctx.globalAlpha=1;
   // Clean horizontal partner bar uniting spouses — zero double-ring icon.
   for(const p of visiblePartners){
     const g=ctx.createLinearGradient(p.x1,p.y,p.x2+.001,p.y);g.addColorStop(0,p.colors[0]);g.addColorStop(1,p.colors[1]);
-    ctx.strokeStyle=g;ctx.lineWidth=11;ctx.globalAlpha=light?.08:.12;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
-    ctx.lineWidth=4.2;ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
-    if(activeSuperGroup()?.key===p.group?.key){ctx.strokeStyle="#f5b942";ctx.lineWidth=Math.max(8,3/scale);ctx.stroke()}
+    ctx.strokeStyle=g;ctx.lineWidth=11*zs;ctx.globalAlpha=light?.08:.12;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
+    ctx.lineWidth=4.2*zs;ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
+    if(activeSuperGroup()?.key===p.group?.key){ctx.strokeStyle="#f5b942";ctx.lineWidth=Math.max(8*zs,3/scale);ctx.stroke()}
   }
 }
 function bezier(c,t){const u=1-t;return {x:u*u*u*c.a.x+3*u*u*t*c.c1.x+3*u*t*t*c.c2.x+t*t*t*c.b.x,y:u*u*u*c.a.y+3*u*u*t*c.c1.y+3*u*t*t*c.c2.y+t*t*t*c.b.y}}
@@ -732,13 +745,13 @@ function noiseTile(){if(grainTexture)return grainTexture;const tile=document.cre
 }
 function paintFlow(now){
   if(view!=='tree'||document.hidden||!setupCanvases())return;
-  const motion=!reduceMotion.matches&&!familyScope?.overview;
+  const motion=!reduceMotion.matches&&!familyScope?.overview,zs=ribbonZoomScale();
   lastFlowPaint=now;const t=motion?now:0,ctx=screenContext('flowCanvas');
   // Thick lush matte-painted ribbons flowing smoothly from both parents through one clean waist.
   ctx.globalAlpha=1;
-  ctx.lineWidth=12.8;
+  ctx.lineWidth=12.8*zs;
   for(const c of visibleCords){ctx.strokeStyle=ribbonGradient(ctx,c,t);ctx.stroke(c.path)}
-  const active=activeSuperGroup();if(active){ctx.strokeStyle="#f5b942";ctx.lineWidth=Math.max(17,3/scale);for(const c of visibleCords)if(c.group?.key===active.key)ctx.stroke(c.path)}
+  const active=activeSuperGroup();if(active){ctx.strokeStyle="#f5b942";ctx.lineWidth=Math.max(17*zs,3/scale);for(const c of visibleCords)if(c.group?.key===active.key)ctx.stroke(c.path)}
   animateTrace(ctx,now);
   ctx.setTransform(canvasDpr,0,0,canvasDpr,0,0);
   const pattern=ctx.grainPattern||(ctx.grainPattern=ctx.createPattern(noiseTile(),'repeat'));
@@ -759,9 +772,10 @@ function updateTransform(sync=false){
     if(baseFrame){cancelAnimationFrame(baseFrame);baseFrame=0}
     drawBase();paintFlow(performance.now());wakeFlow();
   }else if(!baseFrame)baseFrame=requestAnimationFrame(()=>{baseFrame=0;drawBase();paintFlow(performance.now());wakeFlow()});
-  if(!raf)raf=requestAnimationFrame(()=>{raf=0;const v=$('viewport'),w=v.clientWidth,h=v.clientHeight;
-    document.querySelectorAll('#nodes .node').forEach(el=>{const p=positions[el.dataset.node];if(!p)return;const visible=p.x*scale+tx+p.w*scale>-24&&p.x*scale+tx<w+24&&p.y*scale+ty+p.h*scale>-24&&p.y*scale+ty<h+24;
-      if(visible&&!el.querySelector('.avatar')){el.querySelector('.portrait-slot').innerHTML=cardMedia(get(el.dataset.node));el.classList.add('out');requestAnimationFrame(()=>{if(el.isConnected)el.classList.remove('out')})}else el.classList.toggle('out',!visible);
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;const v=$('viewport'),w=v.clientWidth,h=v.clientHeight,pad=160;
+    document.querySelectorAll('#nodes .node').forEach(el=>{const p=positions[el.dataset.node];if(!p)return;const visible=p.x*scale+tx+p.w*scale>-pad&&p.x*scale+tx<w+pad&&p.y*scale+ty+p.h*scale>-pad&&p.y*scale+ty<h+pad;
+      if(visible&&!el.querySelector('.avatar')){el.querySelector('.portrait-slot').innerHTML=cardMedia(get(el.dataset.node));el.classList.remove('out')}
+      else el.classList.toggle('out',!visible);
     })
   })
 }
@@ -769,10 +783,11 @@ function cancelCamera(){if(cameraFrame){cancelAnimationFrame(cameraFrame);camera
 function cameraTo(x,y,s,animate=true){cancelCamera();const from={x:tx,y:ty,s:scale};if(!animate||reduceMotion.matches){tx=x;ty=y;scale=s;updateTransform();return}
   const begin=performance.now(),duration=630;function step(now){const a=Math.min(1,(now-begin)/duration),e=1-Math.pow(1-a,3);tx=from.x+(x-from.x)*e;ty=from.y+(y-from.y)*e;scale=from.s+(s-from.s)*e;updateTransform();if(a<1)cameraFrame=requestAnimationFrame(step);else cameraFrame=0}cameraFrame=requestAnimationFrame(step);
 }
-function overviewFitScale(v){return Math.max(.0001,Math.min(1.16,Math.max(1,v.clientWidth-18)/stageW,Math.max(1,v.clientHeight-28)/stageH))}
-function treeMinimumScale(){return familyScope?.overview?Math.min(.22,overviewFitScale($('viewport'))):.22}
-function fit(animate=true){let v=$('viewport');if(!v.clientWidth)return;const s=familyScope?.overview?overviewFitScale(v):Math.max(.22,Math.min(1.16,(v.clientWidth-18)/stageW,(v.clientHeight-28)/stageH));cameraTo((v.clientWidth-stageW*s)/2,Math.max(0,(v.clientHeight-stageH*s)/2),s,animate)}
-function initialFit(){fit(false);if(mobile()&&!familyScope?.overview){let v=$('viewport'),s=Math.min(.87,Math.max(.74,(v.clientHeight-18)/stageH)),p=positions[selected];cameraTo(v.clientWidth/2-(p?.cx||stageW/2)*s,v.clientHeight*.52-(p?.cy||stageH/2)*s,s,false)}}
+function fitPadding(){return {x:mobile()?12:28,top:14,bottom:mobile()?24:62}}
+function overviewFitScale(v){const p=fitPadding();return Math.max(.0001,Math.min(1.16,Math.max(1,v.clientWidth-p.x*2)/stageW,Math.max(1,v.clientHeight-p.top-p.bottom)/stageH))}
+function treeMinimumScale(){return familyScope?.overview?Math.min(.22,overviewFitScale($('viewport'))):.05}
+function fit(animate=true){let v=$('viewport');if(!v.clientWidth)return;const p=fitPadding(),availH=Math.max(1,v.clientHeight-p.top-p.bottom),s=familyScope?.overview?overviewFitScale(v):Math.max(.05,Math.min(1.16,Math.max(1,v.clientWidth-p.x*2)/stageW,availH/stageH));cameraTo((v.clientWidth-stageW*s)/2,p.top+Math.max(0,(availH-stageH*s)/2),s,animate)}
+function initialFit(){fit(false);if(mobile()&&!familyScope?.overview&&selected&&positions[selected]){let v=$('viewport'),p=positions[selected],s=Math.min(.84,Math.max(.36,(v.clientWidth-36)/p.w));cameraTo(v.clientWidth/2-p.cx*s,v.clientHeight*.48-p.cy*s,s,false)}}
 function zoom(f,x=$('viewport').clientWidth/2,y=$('viewport').clientHeight/2){cancelCamera();let ns=Math.max(treeMinimumScale(),Math.min(2.1,scale*f));tx=x-(x-tx)*ns/scale;ty=y-(y-ty)*ns/scale;scale=ns;updateTransform()}
 function focus(id,animate=true){let p=positions[id],v=$('viewport');if(!p||!v.clientWidth)return;const comfortable=Math.max(.22,Math.min(.95,(v.clientWidth-30)/p.w,((v.clientHeight||p.h+60)-54)/p.h));const ns=Math.max(scale,comfortable);cameraTo(v.clientWidth/2-p.cx*ns,v.clientHeight/2-p.cy*ns,ns,animate)}
 function closeInspector(clearSel=true){

@@ -29,8 +29,8 @@
 /* Super Canvas is a view, not a permanent family merge. */
 .family-super-button{font-weight:700;border-color:#9a81e680}
 .family-super-toggle[aria-pressed="true"],#familySuper[aria-current="page"]{background:var(--accent,#7745db);color:white;border-color:transparent}
-@media(max-width:550px){.family-super-toggle{font-size:11px;white-space:nowrap;min-height:40px;padding:5px 8px}}
-@media(max-width:480px){.tree-top{flex-wrap:wrap}.tree-top>.tree-actions{flex:1 1 100%;flex-wrap:wrap;justify-content:flex-end;min-width:0}}
+@media(max-width:550px){.family-super-toggle{font-size:11.5px;white-space:nowrap;min-height:36px;padding:5px 9px}}
+@media(max-width:480px){.tree-top{flex-wrap:wrap;padding:6px 10px 4px;gap:6px}.tree-top>.tree-actions{flex:1 1 100%;display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:5px;min-width:0;overflow-x:auto}.tree-top>.tree-actions .small-btn{min-height:34px;padding:5px 9px;font-size:12px}}
 
 /* The optional Super Canvas explorer is a real column, leaving the tree usable. */
 .tree-canvas-body{display:flex;flex:1;min-height:0;min-width:0;position:relative;overflow:hidden}
@@ -54,9 +54,8 @@
 @media(max-width:850px){.super-navigator{position:absolute;inset:0 auto 0 0;width:min(320px,92%);max-width:none;box-shadow:8px 0 32px #100d1c55;border-radius:0 16px 16px 0}.super-navigator #superMemberSearch{font-size:16px}.super-nav-heading h3{font-size:18px}}
 .node.super-connected .node-card-base{outline:3px solid #f5b942;outline-offset:3px;box-shadow:0 0 22px #f5b94270}
 .node.super-muted:not(.out){opacity:.52}
-.super-highlight-bar{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;max-width:92%;padding:8px 12px;border-radius:14px;background:var(--panel);border:1px solid #f5b942;color:var(--text);font-size:12px;box-shadow:var(--shadow)}
+.super-highlight-bar{position:absolute;bottom:8px;top:auto;left:50%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;max-width:92%;padding:6px 12px;border-radius:14px;background:var(--panel);border:1px solid #f5b942;color:var(--text);font-size:12px;box-shadow:var(--shadow);flex-wrap:wrap;justify-content:center}
+#viewport:has(#superHighlightBar:not([hidden])) .viewport-hint{display:none}
 .super-highlight-bar[hidden]{display:none!important}
-.super-highlight-bar .subtle-btn{min-height:36px;white-space:nowrap}
-
-.super-highlight-bar{flex-wrap:wrap;justify-content:center}
-.super-highlight-bar button{min-height:40px}
+.super-highlight-bar .subtle-btn{min-height:32px;white-space:nowrap}
+.super-highlight-bar button{min-height:34px}

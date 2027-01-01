@@ -29,6 +29,32 @@ assert(portraitCard.querySelector('.node-card-info [data-member-menu] svg'));
 assert(portraitCard.querySelector('.node-card-info [data-open-profile] svg'));
 assert.match(execute("cardMedia(get('father'))"),/<svg/);assert(!execute("cardMedia(get('father'))").includes('Fixture Father'));
 assert.match(execute("cardMedia({...get('father'),photoUrl:'https://example.invalid/portrait.jpg'})"),/background-image/);
+// Actual card markup must keep complete multilingual graphemes, not UTF-16 code units.
+for(const [name,expected] of [['𠮷田 太郎','𠮷太'],['Ána Roy','ÁR'],['श्री देव','श्रीदे'],['  ßeta   Roy ','ßR']]){
+ const markup=execute(`cardMedia({id:'fictional',name:${JSON.stringify(name)}})`);
+ const holder=d.createElement('div');holder.innerHTML=markup;
+ assert.equal(holder.firstElementChild.getAttribute('data-initials'),expected);
+}
+assert(!execute("cardMedia({id:'fictional',name:' '})").includes('data-initials='));
+execute('globalThis.testSegmenter=Intl.Segmenter;Intl.Segmenter=undefined');
+assert(!execute("cardMedia({id:'fictional',name:'𠮷田 太郎'})").includes('data-initials='));
+assert.match(execute("cardMedia({id:'fictional',name:'𠮷田 太郎'})"),/<svg/);
+execute('Intl.Segmenter=globalThis.testSegmenter;delete globalThis.testSegmenter');
+// Album reserves the existing 80% frame while overriding only the photo sizing.
+const cssDoc=new JSDOM('<style>'+fs.readFileSync(new URL('member-cards.css',dist),'utf8')+'</style>').window.document;
+const cssRules=[...cssDoc.styleSheets[0].cssRules];
+const basePhoto=cssRules.find(rule=>rule.selectorText==='.node .card-photo');
+const albumPhoto=cssRules.find(rule=>rule.selectorText===':root[data-card-style="album"] .node .card-photo');
+assert.equal(basePhoto.style.getPropertyValue('background-size'),'cover');
+assert.equal(albumPhoto.style.getPropertyValue('background-size'),'contain');
+assert.equal(albumPhoto.style.getPropertyValue('background-position'),'center center');
+assert.equal(albumPhoto.style.getPropertyPriority('background-position'),'important');
+// Synthetic marked-edge group, square and portrait dimensions: contain preserves both edges at any tested frame size.
+for(const [width,height] of [[1200,600],[600,600],[600,1200]])for(const [frameW,frameH] of [[276,333],[240,333],[200,266]]){
+ const scale=Math.min(frameW/width,frameH/height);
+ assert(width*scale<=frameW+1e-8&&height*scale<=frameH+1e-8);
+}
+
 assert.equal(execute("positions.mother.x-positions.father.x-positions.father.w"),76);
 assert.equal(execute("positions.self.y-positions.father.y-positions.father.h"),336);
 

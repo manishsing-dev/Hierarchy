@@ -431,7 +431,7 @@ window.HierarchyCloud = (() => {
     if (!isOwner()) throw new Error('Owner access required.');
     const { error: e1 } = await client
       .from('workspace_members')
-      .upsert({ user_id: userId, email: String(email || 'contributor').toLowerCase(), role: 'contributor' }, { onConflict: 'user_id' });
+      .upsert({ user_id: userId, email: String(email || 'contributor').toLowerCase(), role: 'contributor' }, { onConflict: 'user_id', ignoreDuplicates: true });
     if (e1) throw e1;
     const { error: e2 } = await client.from('access_requests').update({ status: 'approved' }).eq('user_id', userId);
     if (e2) throw e2;
@@ -767,7 +767,7 @@ window.HierarchyCloud = (() => {
         const target = currentMembers.find(m => m.id === req.target_member_id);
         if (!target) throw new Error('Target member no longer exists.');
         const oldPhoto = target.photoPath || '';
-        const photoPath = p.photoPath ? await promoteRequestPortrait(p.photoPath, target.id) : oldPhoto;
+        const photoPath = p.photoPath ? await promoteRequestPortrait(p.photoPath, target.id) : (p.photoPath === '' ? '' : oldPhoto);
         const next = {
           ...target,
           name: p.name ?? target.name,
@@ -788,7 +788,7 @@ window.HierarchyCloud = (() => {
           oldSpouseId: target.spouse || null,
           allMembers: currentMembers.map(m => m.id === target.id ? next : m),
         });
-        if (p.photoPath && oldPhoto && oldPhoto !== photoPath) await deletePortrait(oldPhoto);
+        if ((p.photoPath || p.photoPath === '') && oldPhoto && oldPhoto !== photoPath) await deletePortrait(oldPhoto);
       } else if (req.action === 'link_relation') {
         const anchor = currentMembers.find(m => m.id === p.anchorId);
         const target = currentMembers.find(m => m.id === p.targetId);
