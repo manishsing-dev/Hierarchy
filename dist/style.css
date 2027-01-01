@@ -109,7 +109,8 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 :root[data-theme="light"] .stat small{color:#70657c}
 :root[data-theme="light"] .tree-area{background:radial-gradient(ellipse at 50% 42%,#fff9,transparent 67%),#ffffff78;border-color:#a28bb62e;box-shadow:0 5px 22px #78609d0d}
 :root[data-theme="light"] .tree-top p,:root[data-theme="light"] .viewport-hint{color:#756d85}
-:root[data-theme="light"] .small-btn,:root[data-theme="light"] .canvas-tools{background:#ffffffd9;color:#59496f;border-color:#8d78ae2d}
+:root[data-theme="light"] .small-btn:not(.primary-pill),:root[data-theme="light"] .canvas-tools{background:#ffffffd9;color:#59496f;border-color:#8d78ae2d}
+:root[data-theme="light"] .tree-actions .primary-pill{background:linear-gradient(125deg,#7c4dff,#5a35b5);color:#fff!important;border-color:#7c4dff55!important;box-shadow:0 4px 14px #6b41cf33}
 :root[data-theme="light"] .canvas-tools button{color:#675485}
 :root[data-theme="light"] .canvas-tools span{color:#756b87}
 :root[data-theme="light"] .node{color:#fff;background:none;border:0;box-shadow:none}

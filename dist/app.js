@@ -39,50 +39,167 @@ function layout(){
     prepareConnections();updateTransform();return;
   }
   if(empty)empty.hidden=true;
-  const max=Math.max(...gs.map(g=>members.filter(p=>p.gen===g).length));stageW=Math.max(880,max*204+144);positions={};
-  let html='',y=24;
-  gs.forEach(g=>{const row=members.filter(p=>p.gen===g),space=stageW-104,gap=Math.min(row.length<=2?268:row.length===3?230:204,space/row.length),total=gap*row.length,start=104+(space-total)/2+gap/2;
-    const w=row.length<=2?204:row.length===3?188:174,h=row.length<=2?214:row.length===3?202:186;
-    html+='<div class="gen-label" data-gen="'+g+'" style="top:'+(y+(h-40)/2)+'px"><strong>Gen '+(g+1)+'</strong>'+esc(generationLabel(g))+'</div>';
-    let centers=row.map((p,i)=>start+i*gap);
-    if(row.length<=2){
-      const anchor=row.map(p=>{const ps=(p.parents||[]).map(id=>positions[id]).filter(Boolean);return ps.length?ps.reduce((sum,q)=>sum+q.cx,0)/ps.length:null});
-      const minCenter=104+w/2,maxCenter=stageW-w/2-18,clamp=v=>Math.max(minCenter,Math.min(maxCenter,v));
-      if(row.length===1&&anchor[0]!==null)centers=[clamp(anchor[0])];
-      if(row.length===2&&anchor.every(x=>x!==null)){
-        const desiredGap=Math.abs(anchor[1]-anchor[0]),mid=(anchor[0]+anchor[1])/2;
-        const pairGap=Math.max(264,Math.min(desiredGap,maxCenter-minCenter)),m=Math.max(minCenter+pairGap/2,Math.min(maxCenter-pairGap/2,mid));
-        centers=anchor[0]<=anchor[1]?[m-pairGap/2,m+pairGap/2]:[m+pairGap/2,m-pairGap/2];
+  const W=180,H=192,COUPLE_GAP=46,SIBLING_GAP=26,FAMILY_GAP=96,ROW_GAP=148,LABEL_LEFT=128;
+  const byId=new Map(members.map(m=>[m.id,m]));
+  const idxMap=new Map(members.map((m,i)=>[m.id,i]));
+  const maxG=Math.max(...gs),minG=Math.min(...gs);
+  const parentKey=p=>{const ps=(p.parents||[]).filter(id=>byId.has(id)).sort();return ps.length?ps.join('|'):''};
+
+  // Group every generation into indivisible couple units (mutual spouses) or single units.
+  const unitsByGen=new Map(),unitByMember=new Map();
+  for(const g of gs){
+    const row=members.filter(m=>m.gen===g),used=new Set(),units=[];
+    for(const p of row){
+      if(used.has(p.id))continue;
+      const sp=p.spouse&&byId.get(p.spouse);
+      if(sp&&sp.gen===g&&sp.spouse===p.id&&!used.has(sp.id)){
+        const pair=[p,sp];used.add(p.id);used.add(sp.id);
+        const u={id:'u:'+p.id+'|'+sp.id,g,members:pair,w:W*2+COUPLE_GAP,childKeys:[],parentKey:parentKey(p)||parentKey(sp),order:Math.min(idxMap.get(p.id),idxMap.get(sp.id))};
+        units.push(u);unitByMember.set(p.id,u);unitByMember.set(sp.id,u);
+      }else{
+        used.add(p.id);
+        const u={id:'u:'+p.id,g,members:[p],w:W,childKeys:[],parentKey:parentKey(p),order:idxMap.get(p.id)};
+        units.push(u);unitByMember.set(p.id,u);
       }
     }
-    row.forEach((p,i)=>{const x=centers[i]-w/2,isSel=p.id===selected,sub=cardYears(p),fullDates=years(p),roleLabel=p.role||'Member',loc=(p.location||'').trim(),bio=(p.bio||'').trim();
-      positions[p.id]={id:p.id,x,y,w,h,g,cx:x+w/2,cy:y+h/2};
-      const extraBits='<div class="node-expand-row"><span class="node-role-pill">'+esc(roleLabel)+'</span>'+(fullDates?'<span class="node-full-dates">'+esc(fullDates)+'</span>':'')+'</div>'+(loc?'<p class="node-extra-line">⌖ '+esc(loc)+'</p>':'')+(bio?'<p class="node-extra-bio">'+esc(bio)+'</p>':'');
-      html+='<article class="node gen-'+g+(isSel?' selected':'')+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px;--card-h:'+h+'px">'
-        +'<div class="node-shell">'
-          +'<div class="node-photo-box">'
-            +(isSel?'<i class="node-dot"></i>':'')
-            +'<div class="portrait-slot"></div>'
-            +'<div class="node-scrim" aria-hidden="true"></div>'
-            +'<div class="node-primary-row">'
-              +'<div class="node-text"><h3 class="node-name">'+esc(p.name)+'</h3>'+(sub?'<p class="node-years">'+esc(sub)+'</p>':'')+'</div>'
-              +'<button type="button" class="node-pill" data-open-profile="'+esc(p.id)+'" aria-label="Open details for '+esc(p.name)+'"><span aria-hidden="true">↗</span></button>'
-            +'</div>'
-            +'<button type="button" class="node-hit" data-node="'+esc(p.id)+'" aria-expanded="'+isSel+'" aria-label="'+esc(p.name+(sub?', '+sub:'')+', '+roleLabel)+'"></button>'
-          +'</div>'
-          +'<div class="node-expand" aria-hidden="'+(!isSel)+'">'
-            +'<div class="node-expand-inner">'
-              +extraBits
-              +'<button type="button" class="node-expand-cta" data-open-profile="'+esc(p.id)+'">View full profile <span aria-hidden="true">↗</span></button>'
-            +'</div>'
-          +'</div>'
-        +'</div>'
-      +'</article>';
+    unitsByGen.set(g,units);
+  }
+
+  // Link parent units to their direct child units for clean bottom-up centering.
+  const childUnitsOf=new Map(),parentUnitOf=new Map();
+  for(const g of gs){
+    for(const u of unitsByGen.get(g)){
+      childUnitsOf.set(u.id,[]);
+      const childMemberIds=new Set();
+      for(const m of u.members){
+        for(const k of members){
+          if((k.parents||[]).includes(m.id)&&k.gen>g)childMemberIds.add(k.id);
+        }
+      }
+      const seenChildUnits=new Set();
+      for(const cid of childMemberIds){
+        const cu=unitByMember.get(cid);
+        if(cu&&!seenChildUnits.has(cu.id)){
+          seenChildUnits.add(cu.id);
+          childUnitsOf.get(u.id).push(cu);
+          if(!parentUnitOf.has(cu.id))parentUnitOf.set(cu.id,u);
+        }
+      }
+    }
+  }
+
+  // True bottom-up subtree widths & recursive top-down placement guarantee zero overlaps and zero crossings.
+  const unitX=new Map(),placed=new Set(),memoSpan=new Map(),memoKids=new Map();
+  const childrenInOrder=u=>{
+    if(memoKids.has(u.id))return memoKids.get(u.id);
+    const list=childUnitsOf.get(u.id).filter(cu=>parentUnitOf.get(cu.id)?.id===u.id)
+      .sort((a,b)=>a.parentKey.localeCompare(b.parentKey)||a.order-b.order);
+    memoKids.set(u.id,list);return list;
+  };
+  const subtreeWidth=u=>{
+    if(memoSpan.has(u.id))return memoSpan.get(u.id);
+    const kids=childrenInOrder(u);
+    if(!kids.length){memoSpan.set(u.id,u.w);return u.w}
+    let total=0;
+    kids.forEach((k,i)=>{
+      if(i>0)total+=(k.parentKey&&k.parentKey===kids[i-1].parentKey?SIBLING_GAP:FAMILY_GAP);
+      total+=subtreeWidth(k);
     });
-    y+=h+136;
+    const span=Math.max(u.w,total);memoSpan.set(u.id,span);return span;
+  };
+  function placeSubtree(u,left){
+    const span=subtreeWidth(u),kids=childrenInOrder(u);
+    placed.add(u.id);
+    if(!kids.length){unitX.set(u.id,left+(span-u.w)/2);return}
+    let kidsTotal=0;
+    kids.forEach((k,i)=>{
+      if(i>0)kidsTotal+=(k.parentKey&&k.parentKey===kids[i-1].parentKey?SIBLING_GAP:FAMILY_GAP);
+      kidsTotal+=subtreeWidth(k);
+    });
+    let cursor=left+(span-kidsTotal)/2;
+    const childAnchors=[];
+    kids.forEach((k,i)=>{
+      if(i>0)cursor+=(k.parentKey&&k.parentKey===kids[i-1].parentKey?SIBLING_GAP:FAMILY_GAP);
+      const kw=subtreeWidth(k);
+      placeSubtree(k,cursor);
+      // Anchor directly over the bloodline child card(s) inside each couple unit.
+      const kMember=k.members.find(m=>(m.parents||[]).some(pid=>u.members.some(pm=>pm.id===pid)))||k.members[0];
+      const kIdx=k.members.indexOf(kMember);
+      childAnchors.push(unitX.get(k.id)+kIdx*(W+COUPLE_GAP)+W/2);
+      cursor+=kw;
+    });
+    const center=(Math.min(...childAnchors)+Math.max(...childAnchors))/2;
+    const minLeft=left,maxLeft=left+span-u.w;
+    unitX.set(u.id,Math.max(minLeft,Math.min(maxLeft,center-u.w/2)));
+  }
+
+  // Place root units (top-most generation first, then any disconnected components cleanly to the right).
+  let rootCursor=0;
+  for(const g of gs){
+    const roots=unitsByGen.get(g).filter(u=>!parentUnitOf.has(u.id)&&!placed.has(u.id));
+    for(const u of roots){
+      if(rootCursor>0)rootCursor+=FAMILY_GAP+12;
+      placeSubtree(u,rootCursor);
+      rootCursor+=subtreeWidth(u);
+    }
+  }
+  // Safety pass for any remaining cyclic or unplaced units.
+  for(const g of gs){
+    for(const u of unitsByGen.get(g)){
+      if(!placed.has(u.id)){
+        if(rootCursor>0)rootCursor+=FAMILY_GAP;
+        placeSubtree(u,rootCursor);
+        rootCursor+=subtreeWidth(u);
+      }
+    }
+  }
+
+  // Normalize horizontal origin to leave generous space for generation badges on the left.
+  let minX=Infinity,maxRight=-Infinity;
+  for(const g of gs){
+    for(const u of unitsByGen.get(g)){
+      const ux=unitX.get(u.id)??0;
+      minX=Math.min(minX,ux);maxRight=Math.max(maxRight,ux+u.w);
+    }
+  }
+  const shiftX=LABEL_LEFT-(Number.isFinite(minX)?minX:0);
+  positions={};let html='',y=28;
+  gs.forEach(g=>{
+    html+='<div class="gen-label" data-gen="'+g+'" style="top:'+(y+(H-40)/2)+'px"><strong>Gen '+(g+1)+'</strong>'+esc(generationLabel(g))+'</div>';
+    for(const u of unitsByGen.get(g)){
+      const ux=(unitX.get(u.id)??0)+shiftX;
+      u.members.forEach((p,idx)=>{
+        const x=ux+idx*(W+COUPLE_GAP),isSel=p.id===selected,sub=cardYears(p),fullDates=years(p),roleLabel=p.role||'Member',loc=(p.location||'').trim(),bio=(p.bio||'').trim();
+        positions[p.id]={id:p.id,x,y,w:W,h:H,g,cx:x+W/2,cy:y+H/2};
+        const extraBits='<div class="node-expand-row"><span class="node-role-pill">'+esc(roleLabel)+'</span>'+(fullDates?'<span class="node-full-dates">'+esc(fullDates)+'</span>':'')+'</div>'+(loc?'<p class="node-extra-line">⌖ '+esc(loc)+'</p>':'')+(bio?'<p class="node-extra-bio">'+esc(bio)+'</p>':'');
+        html+='<article class="node gen-'+g+(isSel?' selected':'')+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+W+'px;height:'+H+'px;--card-h:'+H+'px">'
+          +'<div class="node-shell">'
+            +'<div class="node-photo-box">'
+              +(isSel?'<i class="node-dot"></i>':'')
+              +'<div class="portrait-slot"></div>'
+              +'<div class="node-scrim" aria-hidden="true"></div>'
+              +'<div class="node-primary-row">'
+                +'<div class="node-text"><h3 class="node-name">'+esc(p.name)+'</h3>'+(sub?'<p class="node-years">'+esc(sub)+'</p>':'')+'</div>'
+                +'<button type="button" class="node-pill" data-open-profile="'+esc(p.id)+'" aria-label="Open details for '+esc(p.name)+'"><span aria-hidden="true">↗</span></button>'
+              +'</div>'
+              +'<button type="button" class="node-hit" data-node="'+esc(p.id)+'" aria-expanded="'+isSel+'" aria-label="'+esc(p.name+(sub?', '+sub:'')+', '+roleLabel)+'"></button>'
+            +'</div>'
+            +'<div class="node-expand" aria-hidden="'+(!isSel)+'">'
+              +'<div class="node-expand-inner">'
+                +extraBits
+                +'<button type="button" class="node-expand-cta" data-open-profile="'+esc(p.id)+'">View full profile <span aria-hidden="true">↗</span></button>'
+              +'</div>'
+            +'</div>'
+          +'</div>'
+        +'</article>';
+      });
+    }
+    y+=H+ROW_GAP;
   });
+  stageW=Math.max(880,(Number.isFinite(maxRight)?maxRight+shiftX:880)+64);
+  stageH=Math.max(680,y-ROW_GAP+48);
   $('nodes').innerHTML=html;
-  stageH=Math.max(680,y-112);$('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
+  $('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
   prepareConnections();updateTransform();
 }
 // Each branch uses a coherent palette; converging and branching streams share
@@ -125,17 +242,48 @@ function prepareConnections(){
     const pts=[];for(let i=0;i<=48;i++)pts.push(bezier({a,b,c1,c2},i/48));
     addPath(a,b,path,pts,colors,phase,lit);
   }
-  // Smooth vertical drop through the open channel between partner cards, then an S-curve to the child.
-  function stemmedCord(a,dropY,b,colors,phase,lit=true){
+  // Crisp rounded-corner architectural bracket: vertical drop -> horizontal rail -> vertical drop.
+  function orthoCord(a,railY,b,colors,phase,lit=true){
     if(route.length&&!lit)return;
-    const path=new Path2D();
-    const drop={x:a.x,y:dropY},rem=Math.max(10,b.y-dropY);
-    const c1={x:drop.x,y:drop.y+rem*.52},c2={x:b.x,y:b.y-rem*.52};
-    path.moveTo(a.x,a.y);path.lineTo(drop.x,drop.y);path.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,b.x,b.y);
-    const pts=[];
-    for(let i=0;i<=12;i++)pts.push({x:a.x,y:a.y+(dropY-a.y)*(i/12)});
-    for(let i=1;i<=38;i++)pts.push(bezier({a:drop,b,c1,c2},i/38));
+    const dx=b.x-a.x,path=new Path2D(),pts=[];
+    if(Math.abs(dx)<1.5){
+      path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);
+      for(let i=0;i<=24;i++)pts.push({x:a.x,y:a.y+(b.y-a.y)*(i/24)});
+      addPath(a,b,path,pts,colors,phase,lit);return;
+    }
+    const dir=Math.sign(dx);
+    const quad=(p0,cp,p1,t)=>{const u=1-t;return {x:u*u*p0.x+2*u*t*cp.x+t*t*p1.x,y:u*u*p0.y+2*u*t*cp.y+t*t*p1.y}};
+    if(Math.abs(railY-a.y)<1.5){
+      const r=Math.max(4,Math.min(20,Math.abs(dx)/2,Math.abs(b.y-railY)/2));
+      const q3={x:b.x-dir*r,y:railY},q4={x:b.x,y:railY+r};
+      path.moveTo(a.x,a.y);
+      path.lineTo(q3.x,q3.y);
+      path.quadraticCurveTo(b.x,railY,q4.x,q4.y);
+      path.lineTo(b.x,b.y);
+      for(let i=0;i<=16;i++)pts.push({x:a.x+(q3.x-a.x)*(i/16),y:railY});
+      for(let i=1;i<=8;i++)pts.push(quad(q3,{x:b.x,y:railY},q4,i/8));
+      for(let i=1;i<=12;i++)pts.push({x:b.x,y:q4.y+(b.y-q4.y)*(i/12)});
+      addPath(a,b,path,pts,colors,phase,lit);return;
+    }
+    const r=Math.max(4,Math.min(20,Math.abs(dx)/2,Math.abs(railY-a.y)/2,Math.abs(b.y-railY)/2));
+    const q1={x:a.x,y:railY-r},q2={x:a.x+dir*r,y:railY},q3={x:b.x-dir*r,y:railY},q4={x:b.x,y:railY+r};
+    path.moveTo(a.x,a.y);
+    path.lineTo(q1.x,q1.y);
+    path.quadraticCurveTo(a.x,railY,q2.x,q2.y);
+    path.lineTo(q3.x,q3.y);
+    path.quadraticCurveTo(b.x,railY,q4.x,q4.y);
+    path.lineTo(b.x,b.y);
+    for(let i=0;i<=10;i++)pts.push({x:a.x,y:a.y+(q1.y-a.y)*(i/10)});
+    for(let i=1;i<=8;i++)pts.push(quad(q1,{x:a.x,y:railY},q2,i/8));
+    for(let i=1;i<=14;i++)pts.push({x:q2.x+(q3.x-q2.x)*(i/14),y:railY});
+    for(let i=1;i<=8;i++)pts.push(quad(q3,{x:b.x,y:railY},q4,i/8));
+    for(let i=1;i<=10;i++)pts.push({x:b.x,y:q4.y+(b.y-q4.y)*(i/10)});
     addPath(a,b,path,pts,colors,phase,lit);
+  }
+  function pushBracketLine(a,b,colors,phase){
+    const path=new Path2D();path.moveTo(a.x,a.y);path.lineTo(b.x,b.y);
+    const pts=[];for(let i=0;i<=12;i++)pts.push({x:a.x+(b.x-a.x)*(i/12),y:a.y+(b.y-a.y)*(i/12)});
+    addPath(a,b,path,pts,colors,phase,true);
   }
   if(route.length>1){
     route.slice(1).forEach((hop,i)=>{
@@ -147,40 +295,45 @@ function prepareConnections(){
     });
     return;
   }
-  let n=0;groups.forEach(({ids,kids})=>{
-    const ps=ids.map(id=>positions[id]).sort((a,b)=>a.cx-b.cx),ks=kids.map(id=>positions[id]).sort((a,b)=>a.cx-b.cx);
-    const py=Math.max(...ps.map(p=>p.y+p.h)),ky=Math.min(...ks.map(p=>p.y)),theme=paletteTheme(n);
-    const incoming=ps.map((p,i)=>memberColor(get(p.id),theme.in[i%theme.in.length])),outgoing=ks.map((k,i)=>memberColor(get(k.id),theme.out[i%theme.out.length]));
-    ps.forEach((p,i)=>memberSwatches.set(p.id,incoming[i]));ks.forEach((p,i)=>{if(!memberSwatches.has(p.id))memberSwatches.set(p.id,outgoing[i])});
-    const personalized=appearancePrefs.palette==='members'||[...ps,...ks].some(p=>validColor(get(p.id)?.connectionColor));
-    const merge=personalized?(ks.length===1?outgoing[0]:mixColors([...incoming,...outgoing])):mixColors(incoming);
-    const linked=(p,k)=>routeEdge(p.id,k.id);if(route.length&&!ps.some(p=>ks.some(k=>linked(p,k))))return;
-    const gap=ky-py;
+  const branchPalette=paletteColors[appearancePrefs.palette]||paletteColors.rainbow;
+  let n=0;
+  // Sort family groups left-to-right per generation so branch colors stay harmonious and distinct.
+  const orderedGroups=[...groups.values()].map(g=>{
+    const ps=g.ids.map(id=>positions[id]).filter(Boolean).sort((a,b)=>a.cx-b.cx);
+    const ks=g.kids.map(id=>positions[id]).filter(Boolean).sort((a,b)=>a.cx-b.cx);
+    return {ps,ks,gen:ps[0]?.g??0,minX:ps[0]?.cx??0};
+  }).sort((a,b)=>a.gen-b.gen||a.minX-b.minX);
+  orderedGroups.forEach(({ps,ks})=>{
+    if(!ps.length||!ks.length)return;
+    const py=Math.max(...ps.map(p=>p.y+p.h)),ky=Math.min(...ks.map(k=>k.y));
+    const branchColor=appearancePrefs.palette==='members'?memberColor(get(ps[0].id),branchPalette[n%branchPalette.length]):branchPalette[n%branchPalette.length];
+    ps.forEach(p=>memberSwatches.set(p.id,branchColor));ks.forEach(k=>{if(!memberSwatches.has(k.id))memberSwatches.set(k.id,branchColor)});
+    const gap=ky-py,railY=py+gap*.50;
     const bridged=ps.length===2&&ps[0].g===ps[1].g&&get(ps[0].id)?.spouse===ps[1].id&&ps[1].x-(ps[0].x+ps[0].w)<=104;
     if(ky<=py){
-      ps.forEach((p,i)=>ks.forEach((k,j)=>cord({x:p.cx,y:p.y+p.h},{x:k.cx,y:k.y},[incoming[i],outgoing[j]],n*.3)));
+      ps.forEach(p=>ks.forEach(k=>cord({x:p.cx,y:p.y+p.h},{x:k.cx,y:k.y},[branchColor,branchColor],n*.3)));
     }else if(bridged){
       const bridge={x:(ps[0].x+ps[0].w+ps[1].x)/2,y:ps[0].cy};
-      const stemColor=mixColors(incoming);
       if(ks.length===1){
-        // Single uninterrupted curve straight from the couple midpoint through the channel to the child.
-        stemmedCord(bridge,py+gap*.22,{x:ks[0].cx,y:ks[0].y},[stemColor,outgoing[0]],n*.3);
+        orthoCord(bridge,railY,{x:ks[0].cx,y:ks[0].y},[branchColor,branchColor],n*.35);
       }else{
-        const junction={x:bridge.x,y:py+gap*.42};
-        cord(bridge,junction,[stemColor,stemColor],n*.35);
-        ks.forEach((k,i)=>cord(junction,{x:k.cx,y:k.y},[stemColor,outgoing[i]],n*.4,1,ps.some(p=>linked(p,k))));
+        // Clean T-bracket: single vertical stem from couple midpoint -> dead-flat rail with rounded drops to each child.
+        pushBracketLine(bridge,{x:bridge.x,y:railY},[branchColor,branchColor],n*.35);
+        ks.forEach(k=>orthoCord({x:bridge.x,y:railY},railY,{x:k.cx,y:k.y},[branchColor,branchColor],n*.4));
       }
-    }else if(ps.length===1&&ks.length===1){
-      cord({x:ps[0].cx,y:ps[0].y+ps[0].h},{x:ks[0].cx,y:ks[0].y},[incoming[0],outgoing[0]],n*.3);
+    }else if(ps.length===1){
+      ks.forEach(k=>orthoCord({x:ps[0].cx,y:ps[0].y+ps[0].h},railY,{x:k.cx,y:k.y},[branchColor,branchColor],n*.35));
     }else{
-      const parentCenter=ps.reduce((a,p)=>a+p.cx,0)/ps.length,childCenter=ks.reduce((a,p)=>a+p.cx,0)/ks.length;
-      const junction={x:ks.length===1?childCenter:parentCenter*.5+childCenter*.5,y:py+gap*.46};
-      ps.forEach((p,i)=>cord({x:p.cx,y:p.y+p.h},junction,[incoming[i],merge],n*.4,1,ks.some(k=>linked(p,k))));
-      ks.forEach((k,i)=>cord(junction,{x:k.cx,y:k.y},[merge,outgoing[i]],n*.4,1,ps.some(p=>linked(p,k))));
+      const midX=(ps[0].cx+ps[ps.length-1].cx)/2;
+      ps.forEach(p=>orthoCord({x:p.cx,y:p.y+p.h},py+gap*.36,{x:midX,y:railY},[branchColor,branchColor],n*.35));
+      ks.forEach(k=>orthoCord({x:midX,y:railY},railY,{x:k.cx,y:k.y},[branchColor,branchColor],n*.4));
     }
     n++;
   });
-  members.forEach(p=>{if(!p.spouse||p.id>p.spouse)return;const a=positions[p.id],b=positions[p.spouse];if(!a||!b||a.g!==b.g)return;const left=a.x<b.x?a:b,right=a.x<b.x?b:a;if(route.length?!routeEdge(left.id,right.id):right.x-left.x-left.w>104)return;partnerships.push({x1:left.x+left.w,x2:right.x,y:left.cy,mid:(left.x+left.w+right.x)/2,colors:[adaptColor(memberColor(get(left.id),'#ab72d6')),adaptColor(memberColor(get(right.id),'#ab72d6'))]})});
+  members.forEach(p=>{if(!p.spouse||p.id>p.spouse)return;const a=positions[p.id],b=positions[p.spouse];if(!a||!b||a.g!==b.g)return;const left=a.x<b.x?a:b,right=a.x<b.x?b:a;if(route.length?!routeEdge(left.id,right.id):right.x-left.x-left.w>104)return;
+    const col=memberSwatches.get(left.id)||memberSwatches.get(right.id)||memberColor(get(left.id),'#7c5ce6');
+    partnerships.push({x1:left.x+left.w,x2:right.x,y:left.cy,mid:(left.x+left.w+right.x)/2,colors:[adaptColor(col),adaptColor(col)]});
+  });
 }
 function setupCanvases(){const v=$('viewport'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return false;const dpr=Math.min(devicePixelRatio||1,mobile()?1.35:2);
   if(w!==canvasW||h!==canvasH||dpr!==canvasDpr){canvasW=w;canvasH=h;canvasDpr=dpr;for(const id of ['connections','flowCanvas']){const c=$(id);c.width=Math.ceil(w*dpr);c.height=Math.ceil(h*dpr);c.style.width=w+'px';c.style.height=h+'px'}}
@@ -193,26 +346,24 @@ function drawBase(){
   const light=activeTheme()==='light';
   visibleCords=cords.filter(c=>c.maxX>=left&&c.minX<=right&&c.maxY>=top&&c.minY<=bottom);
   visiblePartners=partnerships.filter(p=>p.x2>=left&&p.x1<=right&&p.y>=top&&p.y<=bottom);
-  // Subtle single-pass ambient halo behind crisp ribbons (no stacked shadow knots).
+  // Crisp soft halo underneath architectural brackets (zero overlapping seam knots).
   for(const c of visibleCords){
-    const gradient=ctx.createLinearGradient(c.a.x,c.a.y,c.b.x+.0001,c.b.y+.0001);gradient.addColorStop(0,c.colors[0]);gradient.addColorStop(1,c.colors[1]);
-    ctx.strokeStyle=gradient;ctx.lineWidth=13;ctx.globalAlpha=light?.08:.12;ctx.stroke(c.path);
+    ctx.strokeStyle=c.colors[0];ctx.lineWidth=11;ctx.globalAlpha=light?.07:.13;ctx.stroke(c.path);
   }
   ctx.globalAlpha=1;
-  // Clean horizontal partner bridge — no distracting double-ring icon.
+  // Clean solid horizontal partner bridge — zero double-ring icon, exact color match to its family stem.
   for(const p of visiblePartners){
-    const g=ctx.createLinearGradient(p.x1,p.y,p.x2+.001,p.y);g.addColorStop(0,p.colors[0]);g.addColorStop(1,p.colors[1]);
-    ctx.strokeStyle=g;ctx.lineWidth=12;ctx.globalAlpha=light?.08:.12;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
-    ctx.lineWidth=4.6;ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
+    ctx.strokeStyle=p.colors[0];ctx.lineWidth=10;ctx.globalAlpha=light?.07:.13;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
+    ctx.lineWidth=4;ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(p.x1,p.y);ctx.lineTo(p.x2,p.y);ctx.stroke();
   }
 }
 function bezier(c,t){const u=1-t;return {x:u*u*u*c.a.x+3*u*u*t*c.c1.x+3*u*t*t*c.c2.x+t*t*t*c.b.x,y:u*u*u*c.a.y+3*u*u*t*c.c1.y+3*u*t*t*c.c2.y+t*t*t*c.b.y}}
 function ribbonGradient(ctx,c,now){
   const g=ctx.createLinearGradient(c.a.x,c.a.y,c.b.x+.0001,c.b.y+.0001),a=rgb(c.colors[0]),b=rgb(c.colors[1]);
   const light=activeTheme()==='light';
-  for(let i=0;i<=12;i++){const t=i/12,dist=t*c.length+c.a.y*.5;
-    const wave=.5+.5*Math.sin(dist*.028-now*.0017+c.phase);
-    const gain=light?.95+.07*wave:.92+.14*wave,lift=light?4*wave:6*wave;
+  for(let i=0;i<=8;i++){const t=i/8,dist=t*c.length+c.a.y*.5;
+    const wave=.5+.5*Math.sin(dist*.024-now*.0015+c.phase);
+    const gain=light?.97+.05*wave:.94+.10*wave,lift=light?3*wave:5*wave;
     const values=a.map((v,k)=>Math.min(255,Math.round((v+(b[k]-v)*t)*gain+lift)));
     g.addColorStop(t,'rgb('+values.join(',')+')');
   }return g;
@@ -222,10 +373,9 @@ function paintFlow(now){
   if(view!=='tree'||document.hidden||!setupCanvases())return;
   const motion=!reduceMotion.matches;
   lastFlowPaint=now;const t=motion?now:0,ctx=screenContext('flowCanvas');
-  // Smooth opaque silky curves — zero grain blotches, zero dark seams at junctions.
   ctx.globalAlpha=1;
-  ctx.lineWidth=4.8;
-  for(const c of visibleCords){ctx.strokeStyle=ribbonGradient(ctx,c,t);ctx.stroke(c.path)}
+  ctx.lineWidth=4;
+  for(const c of visibleCords){ctx.strokeStyle=c.colors[0]===c.colors[1]&&reduceMotion.matches?c.colors[0]:ribbonGradient(ctx,c,t);ctx.stroke(c.path)}
   animateTrace(ctx,now);
 }
 function drawFlow(now){flowFrame=0;if(view!=='tree'||document.hidden||document.body.classList.contains('picker-open'))return;if(!baseFrame&&!(tourFrame&&flight)&&now-lastFlowPaint>8&&(!mobile()||now-lastFlowPaint>=28))paintFlow(now);if(!reduceMotion.matches)flowFrame=requestAnimationFrame(drawFlow)}
