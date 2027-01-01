@@ -638,3 +638,28 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 .member-action-item:hover,.member-action-item:focus-visible{outline:none;background:#9071ce26;box-shadow:inset 0 0 0 1px #a58bdf70}
 .member-action-danger{border-top:1px solid var(--line);margin-top:4px;color:#f6a0ac}.member-action-danger>span:first-child{color:inherit}
 [data-theme="light"] .member-action-danger{color:#a32239}
+
+/* Linked profiles have a recognizable accent without changing the underlying portrait. */
+.family-home{background:linear-gradient(135deg,#8f70ec29,#3fbdc722);border-color:#a68ef066;font-weight:700}
+.node-linked-family .node-shell{border-color:#c0a1ff;outline:2px dashed #a58fff;outline-offset:3px}
+.node-linked-family .node-photo-box:after{content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;box-shadow:inset 0 4px 0 #bca2ff;z-index:2}
+[data-theme="light"] .node-linked-family .node-shell{border-color:#8060cb;outline-color:#9178ce}
+.family-portals{flex-direction:column;gap:4px;max-width:calc(100% - 62px)}
+.family-portal{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 7px;border-radius:11px;white-space:normal;min-height:40px}
+.family-portal-label{font-size:10px;font-weight:650;line-height:1.1;overflow-wrap:anywhere}
+.family-portal-count{font-size:12px;font-weight:750;white-space:nowrap}
+
+/* Notion-like second canvas: desktop right sheet covers 80%, mobile uses full screen. */
+.family-open-modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:#9378d60c}
+.family-open-modes button{min-height:40px;padding:5px;border-radius:8px;font-size:11px;color:var(--muted);font-weight:650}
+.family-open-modes button[aria-pressed="true"]{background:#9071ce2d;color:var(--text);box-shadow:inset 0 0 0 1px #a58bdf70}
+.family-drawer{position:fixed;z-index:44;top:0;bottom:0;right:0;width:80vw;max-width:100vw;display:flex;flex-direction:column;padding:12px;gap:10px;border-left:1px solid var(--line);background:var(--bg);box-shadow:-16px 0 50px #0006}
+.family-drawer-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex:none;padding:8px 12px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.family-drawer-head span{font-size:10px;letter-spacing:.12em;font-weight:700;color:var(--muted)}
+.family-drawer-head h2{font-size:clamp(16px,2vw,22px);margin:3px 0;overflow-wrap:anywhere}
+.family-drawer-actions{display:flex;align-items:center;gap:8px;flex:none}.family-drawer-actions button{min-height:44px}
+.family-drawer-content{display:flex;flex:1;min-height:0;min-width:0}.family-drawer-content>.tree-area{flex:1}.family-drawer-content .family-toggle{display:none}
+.family-snapshot{pointer-events:none;opacity:.55}.family-snapshot .snapshot-viewport{position:relative;overflow:hidden;flex:1;min-height:0}
+.family-snapshot .snapshot-stage{position:absolute;top:0;left:0;transform-origin:0 0}.family-snapshot .snapshot-nodes,.family-snapshot .snapshot-connections,.family-snapshot .snapshot-flowCanvas{position:absolute;inset:0}
+.family-snapshot .picker-toggle,.family-snapshot .canvas-tools{display:none}
+@media(max-width:850px){.family-drawer{width:100vw;padding:8px 8px env(safe-area-inset-bottom)}.family-drawer-actions .subtle-btn{display:none}}

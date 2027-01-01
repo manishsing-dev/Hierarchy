@@ -75,7 +75,7 @@ function showStep(overview=false,automatic=false){
  };
  setTransport();
  $('backHop').onclick=()=>{step--;showStep()};$('nextHop').onclick=()=>{step++;showStep()};$('overview').onclick=()=>showStep(true);$('endTrip').onclick=()=>endPath(true);
- for(const el of document.querySelectorAll('.node')){
+ for(const el of document.querySelectorAll('#nodes .node')){
   const id=el.dataset.node;
   el.classList.toggle('dimmed',!route.some(q=>q.id===id));
   el.classList.toggle('energized',id===selected);el.classList.toggle('selected',id===selected);el.querySelector('.node-dot')?.remove();
@@ -91,8 +91,8 @@ function showStep(overview=false,automatic=false){
 }
 function endPath(reset=false){
  if(!route.length)return;
- document.querySelectorAll('.energized').forEach(el=>el.classList.remove('energized'));stopTour();$('liveSpeed')?.remove();route=[];$('trip').hidden=true;$('pickerOpen').hidden=false;
- document.querySelectorAll('.dimmed').forEach(el=>el.classList.remove('dimmed'));
+ document.querySelectorAll('#nodes .energized').forEach(el=>el.classList.remove('energized'));stopTour();$('liveSpeed')?.remove();route=[];$('trip').hidden=true;$('pickerOpen').hidden=false;
+ document.querySelectorAll('#nodes .dimmed').forEach(el=>el.classList.remove('dimmed'));
  prepareConnections();updateTransform();if(reset)initialFit();
 }
 document.getElementById('trace').onclick=choosePath;

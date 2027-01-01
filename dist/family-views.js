@@ -60,5 +60,24 @@
   }
   return {valid,visible,portals,members:members.filter(p=>visible.has(p.id))};
  }
- return {describe};
+ // Suggest only when an explicitly identified self has one recorded father and
+ // the father's oldest known ancestral household is unambiguous. Otherwise ask.
+ function suggestedMainRoots(members){
+  const graph=index(members),self=members.filter(p=>String(p.role||'').trim().toLowerCase()==='you');
+  if(self.length!==1)return [];
+  const direct=existing(self[0].parents,graph).map(id=>graph.byId.get(id));
+  const named=direct.filter(p=>String(p.role||'').trim().toLowerCase()==='father');
+  const fathers=named.length?named:direct.filter(p=>p.terms==='m');
+  if(fathers.length!==1)return [];
+  const seen=new Set([fathers[0].id]),roots=[];
+  for(const id of seen){
+   const ids=existing(graph.byId.get(id)?.parents,graph).filter(p=>p!==id);
+   if(!ids.length)roots.push(id);
+   for(const parent of ids)seen.add(parent);
+  }
+  if(roots.length===1)return roots;
+  if(roots.length===2&&graph.byId.get(roots[0])?.spouse===roots[1]&&graph.byId.get(roots[1])?.spouse===roots[0])return roots;
+  return [];
+ }
+ return {describe,suggestedMainRoots};
 });

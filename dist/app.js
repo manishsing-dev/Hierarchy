@@ -18,14 +18,101 @@ function generationLabel(g){const root=members.find(q=>q.role==='You');if(!root)
 const mobile=()=>matchMedia('(max-width:850px)').matches;
 // Session-only family navigation; all member lookups, edits and relationships remain global.
 let familyScope=null,familyTrail=[],familyProjection=null;
+let familyHomeRoots=[],familyHomeMode='',familyHomeKey=null;
+let familyOpenMode='drawer',familyDrawerState=null;
+function updateFamilyMode(){
+ const full=$('familyModeFull'),drawer=$('familyModeDrawer');
+ full.setAttribute('aria-pressed',String(mobile()||familyOpenMode==='full'));drawer.setAttribute('aria-pressed',String(!mobile()&&familyOpenMode==='drawer'));drawer.disabled=mobile();
+ if(familyDrawerState)$('familyDrawerTitle').textContent=familyScopeName(familyScope);
+}
+function setFamilyMode(mode){
+ familyOpenMode=mode==='full'?'full':'drawer';updateFamilyMode();
+}
+function setDrawerBackground(inert){
+ for(const el of [$('main'),document.querySelector('.topbar'),document.querySelector('.mobile-dock')]){
+  if(!el)continue;
+  if(inert)el.setAttribute('inert','');else el.removeAttribute('inert');
+ }
+}
+function buildFamilyUnderlay(area){
+ // Ephemeral visual snapshot only. Remove all IDs and make every clone inaccessible.
+ const snapshot=area.cloneNode(true);snapshot.classList.add('family-snapshot');snapshot.setAttribute('aria-hidden','true');snapshot.setAttribute('inert','');
+ for(const el of snapshot.querySelectorAll('[id]')){
+  el.classList.add('snapshot-'+el.id);el.removeAttribute('id');
+ }
+ for(const el of snapshot.querySelectorAll('[data-node],[data-family-bridge],[data-member-menu]')){el.removeAttribute('data-node');el.removeAttribute('data-family-bridge');el.removeAttribute('data-member-menu')}
+ const originalCanvases=area.querySelectorAll('canvas'),copies=snapshot.querySelectorAll('canvas');
+ if(canvasW&&canvasH)for(let i=0;i<copies.length;i++){try{copies[i].getContext('2d')?.drawImage(originalCanvases[i],0,0)}catch{}}
+ return snapshot;
+}
+function openFamilyDrawer(portal){
+ if(mobile()||familyDrawerState){familyNavigate(portal.scope,portal.bridge);return}
+ const area=document.querySelector('#treeView > .tree-area');
+ if(!area){familyNavigate(portal.scope,portal.bridge);return}
+ const snapshot=buildFamilyUnderlay(area);
+ familyDrawerState={area,snapshot,scope:familyScope,selected,tx,ty,scale,trail:[...familyTrail],bridge:portal.bridge,kind:portal.kind};
+ area.before(snapshot);$('familyDrawerContent').append(area);$('familyDrawer').hidden=false;setDrawerBackground(true);
+ familyNavigate(portal.scope,portal.bridge);updateFamilyMode();$('familyDrawerClose').focus();
+}
+function closeFamilyDrawer(restore=true,skipLayout=false){
+ const state=familyDrawerState;if(!state)return;
+ endPath();familyDrawerState=null;
+ $('familyDrawer').hidden=true;state.snapshot.before(state.area);state.snapshot.remove();setDrawerBackground(false);
+ if(restore){closeInspector();familyScope=state.scope;familyTrail=state.trail;selected=state.selected}
+ if(skipLayout)return;
+ layout();
+ if(restore){cameraTo(state.tx,state.ty,state.scale,false);
+  const button=[...document.querySelectorAll('.family-portal')].find(b=>b.dataset.familyBridge===state.bridge&&b.dataset.familyKind===state.kind);button?.focus();
+ }else{initialFit();if(selected)focus(selected,false)}
+}
+
+function preferredFamilyKey(){
+ const st=cloud?.getState?.();
+ return st?.user?.id?'hierarchy-main-family-v1:'+String(st.projectRef||'workspace')+':'+String(st.user.id):null;
+}
+function mainRootsValid(ids){return Array.isArray(ids)&&ids.length>0&&ids.length<=2&&new Set(ids).size===ids.length&&ids.every(id=>typeof id==='string'&&get(id))}
+function initFamilyHome(){
+ const key=preferredFamilyKey();
+ if(familyHomeKey===key&&familyHomeKey!==null)return;
+ familyHomeKey=key;familyHomeRoots=[];familyHomeMode='';familyScope=null;familyTrail=[];
+ if(!members.length){familyHomeKey=null;return}
+ try{const saved=key&&JSON.parse(localStorage.getItem(key));if(mainRootsValid(saved)){familyHomeRoots=saved;familyHomeMode='saved'}else if(Array.isArray(saved)&&saved.length===0)familyHomeMode='all'}catch{}
+ if(!familyHomeRoots.length&&familyHomeMode!=='all'){familyHomeRoots=HierarchyFamilyViews.suggestedMainRoots(members);if(familyHomeRoots.length)familyHomeMode='suggested'}
+ if(familyHomeRoots.length)familyScope={roots:[...familyHomeRoots],include:[],stopAt:[]};
+}
+function isMainScope(){
+ return !!familyScope&&mainRootsValid(familyHomeRoots)&&!(familyScope.include||[]).length&&familyScope.roots.length===familyHomeRoots.length&&familyHomeRoots.every(id=>familyScope.roots.includes(id));
+}
+function familyHome(){
+ if(!mainRootsValid(familyHomeRoots))return;
+ familyTrail=[];familyNavigate({roots:[...familyHomeRoots],include:[],stopAt:[]},null,false);
+}
+function saveMainFamily(){
+ if(!familyScope||!mainRootsValid(familyScope.roots)||(familyScope.include||[]).length)return;
+ familyHomeRoots=[...familyScope.roots];familyHomeMode='saved';familyHomeKey=preferredFamilyKey();
+ try{if(familyHomeKey)localStorage.setItem(familyHomeKey,JSON.stringify(familyHomeRoots))}catch{}
+ renderFamilySidebar();toast('Main family view saved on this browser');
+}
+function forgetMainFamily(){
+ try{if(familyHomeKey)localStorage.setItem(familyHomeKey,'[]')}catch{}
+ familyHomeRoots=[];familyHomeMode='all';familyAll();renderFamilySidebar();
+}
+function keepVisibleAfterSave(id,fallback){
+ if(!familyScope)return {id,linked:false};
+ const visible=HierarchyFamilyViews.describe(members,familyScope).visible;
+ if(visible.has(id))return {id,linked:false};
+ return {id:[fallback,selected,...familyScope.roots].find(x=>visible.has(x))||null,linked:true};
+}
+
 function familyScopeName(scope){
  if(!scope)return 'All relatives';
  const bridge=get(scope.include?.[0]);
  if(bridge&&scope.stopAt?.includes(bridge.id))return 'Parents’ family of '+bridge.name;
  if(bridge)return 'Other descendants of '+bridge.name;
- const p=get(scope.roots?.[0]);return p?'Family of '+p.name:'All relatives';
+ const names=(scope.roots||[]).map(get).filter(Boolean).map(p=>p.name);return names.length?'Family of '+names.join(' & '):'All relatives';
 }
 function refreshFamilyProjection(){
+ if(familyHomeRoots.length&&!mainRootsValid(familyHomeRoots)){familyHomeRoots=[];familyHomeMode='';try{if(familyHomeKey)localStorage.removeItem(familyHomeKey)}catch{}}
  let projection=HierarchyFamilyViews.describe(members,familyScope);
  if(familyScope&&!projection.valid){familyScope=null;familyTrail=[];projection=HierarchyFamilyViews.describe(members,null)}
  if(selected&&!projection.visible.has(selected))selected=null;
@@ -44,6 +131,7 @@ function familyAll(){
  familyTrail=[];familyNavigate(null,null,false);
 }
 function familyBack(){
+ if(familyDrawerState&&familyTrail.length<=familyDrawerState.trail.length+1){closeFamilyDrawer(true);return}
  const prior=familyTrail.pop();
  if(!prior){familyAll();return}
  endPath();closeInspector();familyScope=prior.scope;selected=prior.selected;
@@ -52,17 +140,21 @@ function familyBack(){
 }
 function openFamilyPortal(id,kind){
  const portal=familyProjection?.portals.get(id)?.find(p=>p.kind===kind);
- if(portal)familyNavigate(portal.scope,portal.bridge);
+ if(portal){if(!mobile()&&familyOpenMode==='drawer'&&!familyDrawerState)openFamilyDrawer(portal);else familyNavigate(portal.scope,portal.bridge)}
 }
 function renderFamilySidebar(){
  const panel=$('familySidebar'),projection=familyProjection;
  if(!panel||!projection)return;
- $('familyCurrent').textContent=familyScopeName(familyScope);
+ updateFamilyMode();
+ $('familyCurrent').textContent=(isMainScope()?'Main family · ':'')+familyScopeName(familyScope);
+ $('familyHome').hidden=!mainRootsValid(familyHomeRoots);$('familyHome').textContent=familyHomeMode==='suggested'?'⌂ Suggested main family':'⌂ My main family';
+ $('familySetMain').hidden=!familyScope||!!(familyScope.include||[]).length;$('familySetMain').textContent=isMainScope()&&familyHomeMode==='saved'?'✓ Main family saved':'★ Set as my main family';$('familySetMain').disabled=isMainScope()&&familyHomeMode==='saved';
+ $('familyForget').hidden=!familyHomeRoots.length;
  $('familyCount').textContent=projection.members.length+' of '+members.length+' people · view only';
  $('familyBack').disabled=!familyTrail.length;
  $('familyAll').setAttribute('aria-current',familyScope?'false':'page');
  const canReturn=!!familyScope||familyTrail.length>0;
- $('familyViewStatus').textContent=familyScope?projection.members.length+' of '+members.length+' people · '+familyScopeName(familyScope):canReturn?'All relatives · full tree':'';
+ $('familyViewStatus').textContent=familyScope?projection.members.length+' of '+members.length+' people · '+(isMainScope()?'Main family · ':'')+familyScopeName(familyScope):canReturn?'All relatives · full tree':'';
  $('familyViewStatus').hidden=!canReturn;
  $('familyReturn').hidden=!canReturn;
  if(panel.hidden)return;
@@ -87,7 +179,7 @@ function setFamilySidebar(open,focusInput=false){
 function familyPortalMarkup(id){
  const entries=familyProjection?.portals.get(id)||[];
  if(!entries.length)return '';
- return '<div class="family-portals">'+entries.map(p=>'<button type="button" class="family-portal" data-family-bridge="'+esc(id)+'" data-family-kind="'+esc(p.kind)+'" title="'+esc((p.kind==='parents'?'Open parents’ family':'Open other descendants')+' · '+p.count+' more people')+'" aria-label="'+esc('Open '+(p.kind==='parents'?'parents’ family':'other descendants')+' of '+get(id)?.name+', '+p.count+' more people')+'"><span aria-hidden="true">'+(p.kind==='parents'?'↗':'↘')+'</span> '+p.count+'</button>').join('')+'</div>';
+ return '<div class="family-portals">'+entries.map(p=>'<button type="button" class="family-portal" data-family-bridge="'+esc(id)+'" data-family-kind="'+esc(p.kind)+'" title="'+esc((p.kind==='parents'?'Open parents’ family':'Open other descendants')+' · '+p.count+' more people')+'" aria-label="'+esc('Open '+(p.kind==='parents'?'parents’ family':'other descendants')+' of '+get(id)?.name+', '+p.count+' more people')+'"><span class="family-portal-label">'+(p.kind==='parents'?'Parents’ family':'Other family')+'</span><span class="family-portal-count"><span aria-hidden="true">'+(p.kind==='parents'?'↗':'↘')+'</span> '+p.count+' linked</span></button>').join('')+'</div>';
 }
 
 function avatar(p,extra=''){let style='',initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
@@ -246,7 +338,7 @@ function layout(){
         const x=ux+idx*(W+COUPLE_GAP),isSel=p.id===selected,sub=cardYears(p),fullDates=years(p),roleLabel=p.role||'Member',loc=(p.location||'').trim(),bio=(p.bio||'').trim();
         positions[p.id]={id:p.id,x,y,w:W,h:H,g,cx:x+W/2,cy:y+H/2};
         const extraBits='<div class="node-expand-row"><span class="node-role-pill">'+esc(roleLabel)+'</span>'+(fullDates?'<span class="node-full-dates">'+esc(fullDates)+'</span>':'')+'</div>'+(loc?'<p class="node-extra-line">⌖ '+esc(loc)+'</p>':'')+(bio?'<p class="node-extra-bio">'+esc(bio)+'</p>':'');
-        html+='<article class="node gen-'+g+(isSel?' selected':'')+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+W+'px;height:'+H+'px;--card-h:'+H+'px">'
+        html+='<article class="node gen-'+g+(projection.portals?.has(p.id)?' node-linked-family':'')+(isSel?' selected':'')+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+W+'px;height:'+H+'px;--card-h:'+H+'px">'
           +'<div class="node-shell">'
             +'<div class="node-photo-box">'+familyPortalMarkup(p.id)+'<button type="button" class="node-action-trigger" data-member-menu="'+esc(p.id)+'" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for '+esc(p.name)+'">⋯</button>'
               +(isSel?'<i class="node-dot"></i>':'')
@@ -432,7 +524,7 @@ function updateTransform(sync=false){
     drawBase();paintFlow(performance.now());wakeFlow();
   }else if(!baseFrame)baseFrame=requestAnimationFrame(()=>{baseFrame=0;drawBase();paintFlow(performance.now());wakeFlow()});
   if(!raf)raf=requestAnimationFrame(()=>{raf=0;const v=$('viewport'),w=v.clientWidth,h=v.clientHeight;
-    document.querySelectorAll('.node').forEach(el=>{const p=positions[el.dataset.node];if(!p)return;const visible=p.x*scale+tx+p.w*scale>-24&&p.x*scale+tx<w+24&&p.y*scale+ty+p.h*scale>-24&&p.y*scale+ty<h+24;
+    document.querySelectorAll('#nodes .node').forEach(el=>{const p=positions[el.dataset.node];if(!p)return;const visible=p.x*scale+tx+p.w*scale>-24&&p.x*scale+tx<w+24&&p.y*scale+ty+p.h*scale>-24&&p.y*scale+ty<h+24;
       if(visible&&!el.querySelector('.avatar')){el.querySelector('.portrait-slot').innerHTML=cardMedia(get(el.dataset.node));el.classList.add('out');requestAnimationFrame(()=>{if(el.isConnected)el.classList.remove('out')})}else el.classList.toggle('out',!visible);
     })
   })
@@ -450,7 +542,7 @@ function closeInspector(clearSel=true){
  if(el){el.classList.remove('open');el.setAttribute('aria-hidden','true')}
  if(clearSel){
   selected=null;
-  document.querySelectorAll('.node.selected').forEach(n=>{
+  document.querySelectorAll('#nodes .node.selected').forEach(n=>{
    n.classList.remove('selected');
    n.querySelector('.node-dot')?.remove();
    n.querySelector('.node-hit')?.setAttribute('aria-expanded','false');
@@ -463,7 +555,7 @@ function select(id,openDetails=false,center=true){
  if(familyScope&&!HierarchyFamilyViews.describe(members,familyScope).visible.has(id)){rememberFamilyView();familyScope=null;if(view==='tree')layout()}
  selected=id;profileTab='Details';
  if(view!=='tree'){setView('tree',false);layout()}
- document.querySelectorAll('.node').forEach(el=>{
+ document.querySelectorAll('#nodes .node').forEach(el=>{
   const match=el.dataset.node===id;
   el.classList.toggle('selected',match);
   el.querySelector('.node-dot')?.remove();
@@ -473,7 +565,7 @@ function select(id,openDetails=false,center=true){
  });
  if(center)focus(id);
  if(openDetails){
-  if(mobile()||document.body.classList.contains('immersive')){showProfile(id)}
+  if(mobile()||familyDrawerState||document.body.classList.contains('immersive')){showProfile(id)}
   else{renderInspector();$('inspector').classList.add('open');$('inspector').setAttribute('aria-hidden','false');$('inspector').scrollTop=0}
  }else if($('inspector').classList.contains('open')){renderInspector();$('inspector').scrollTop=0}
 }
@@ -547,7 +639,7 @@ function renderInspector(){
  $('closeInspectorBtn').onclick=closeInspector;
 }
 function showProfile(id){let p=get(id);if(!p)return;openModal(p.name,profileContent(p,'Details',false),'profile')}
-function setView(v,render=true){closeMemberActions(false);endPath();closeInspector();view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('treeView').hidden=v!=='tree';$('otherView').hidden=v==='tree';if(v==='tree'){if(render){layout();requestAnimationFrame(initialFit)}}else{cancelCamera();cancelAnimationFrame(flowFrame);flowFrame=0;renderView()}}
+function setView(v,render=true){if(familyDrawerState&&v!=='tree')closeFamilyDrawer(false,true);closeMemberActions(false);endPath();closeInspector();view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('treeView').hidden=v!=='tree';$('otherView').hidden=v==='tree';if(v==='tree'){if(render){layout();requestAnimationFrame(initialFit)}}else{cancelCamera();cancelAnimationFrame(flowFrame);flowFrame=0;renderView()}}
 function renderView(){
  if(view==='admin'){renderAdminView();return}
  let el=$('otherView'),owner=cloud?.isOwner?.(),title={members:'Members',relations:'Connections',timeline:'Timeline',gallery:'Gallery'}[view],desc={members:'Explore and manage every person in your Hierarchy.',relations:'See how everyone connects across generations.',timeline:'Follow milestones across your records.',gallery:'Portraits stored privately in Supabase Storage.'}[view];
@@ -753,7 +845,7 @@ function setLocked(locked){
  if(gate)gate.hidden=!locked;
  if(app)app.hidden=locked;
  if(locked){
-  closeMemberActions(false);members=[];selected=null;positions={};familyScope=null;familyTrail=[];familyProjection=null;$('familySearch').value='';$('familyChoices').replaceChildren();$('familyLinks').replaceChildren();$('familyCurrent').textContent='All relatives';$('familyCount').textContent='';$('familyViewStatus').textContent='';$('familyViewStatus').hidden=true;$('familyReturn').hidden=true;
+  if(familyDrawerState)closeFamilyDrawer(false,true);closeMemberActions(false);members=[];selected=null;positions={};familyScope=null;familyTrail=[];familyProjection=null;familyHomeRoots=[];familyHomeMode='';familyHomeKey=null;$('familySearch').value='';$('familyChoices').replaceChildren();$('familyLinks').replaceChildren();$('familyCurrent').textContent='All relatives';$('familyCount').textContent='';$('familyViewStatus').textContent='';$('familyViewStatus').hidden=true;$('familyReturn').hidden=true;
   closeInspector();
   if(typeof endPath==='function')endPath();
  }
@@ -765,7 +857,7 @@ function requireEditor(action='make changes'){
 }
 function applyRemoteData(data){
  if(!data||!Array.isArray(data.members))return;
- members=data.members;
+ members=data.members;initFamilyHome();
  if(!members.length)selected=null;
  else if(selected&&!get(selected))selected=null;
  if(view==='tree'){stats();layout();if(selected&&$('inspector').classList.contains('open'))renderInspector();if(!$('picker').hidden&&members.length)renderArc()}
@@ -1061,9 +1153,9 @@ function quickConnect(id,context={}){
      member:get(added),allMembers:members,type,anchorId:p.id,includePartner,
     });
    members=fresh.members;pendingRemote=null;
-   selected=added;profileTab='Details';closeModal();
+   const result=keepVisibleAfterSave(added,p.id);selected=result.id;profileTab='Details';closeModal();
    if(view!=='tree')setView('tree',false);
-   refresh();toast(existing?get(added).name+' connected as '+label.toLowerCase()+' of '+p.name:label+' added for '+p.name);
+   refresh();toast(result.linked?'Saved in linked family · open the branch badge on '+p.name:existing?get(added).name+' connected as '+label.toLowerCase()+' of '+p.name:label+' added for '+p.name);
   }catch(err){
    members=previous;p=get(id);
    saveBtn.disabled=false;setMode(existing);
@@ -1351,7 +1443,7 @@ function editMember(id,prefill=null){
    if(id)members=members.map(q=>q.id===id?next:q);else members.push(next);
    const fresh=await cloud.saveMember({member:next,isNew:!id,oldSpouseId,allMembers:members});
    if(oldPhotoToDelete)await cloud.deletePortrait(oldPhotoToDelete);
-   members=fresh.members;pendingRemote=null;selected=newId;closeModal(true);refresh();toast(id?'Changes saved':'Added to Hierarchy');
+   members=fresh.members;pendingRemote=null;const result=keepVisibleAfterSave(newId,selected);selected=result.id;closeModal(true);refresh();toast(result.linked?'Saved outside the current family · use linked branches or All relatives':id?'Changes saved':'Added to Hierarchy');
   }catch(err){
    members=previous;
    btn.disabled=false;btn.textContent=owner?(id?'Save changes':'Add person'):'Submit for approval';
@@ -1665,10 +1757,18 @@ document.addEventListener('pointerdown',e=>{
 },true);
 viewport.addEventListener('wheel',()=>closeMemberActions(false),{passive:true});
 window.addEventListener('resize',()=>closeMemberActions(false));
+$('familyDrawerClose').onclick=()=>closeFamilyDrawer(true);
+$('familyDrawerFull').onclick=()=>closeFamilyDrawer(false);
+$('familyModeFull').onclick=()=>setFamilyMode('full');$('familyModeDrawer').onclick=()=>setFamilyMode('drawer');
+window.addEventListener('resize',updateFamilyMode);
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape'||!familyDrawerState||!$('modal').hidden||!$('picker').hidden||!$('memberActions').hidden||route.length)return;
+ e.preventDefault();e.stopImmediatePropagation();closeFamilyDrawer(true);
+},true);
 $('familyToggle').onclick=()=>setFamilySidebar($('familySidebar').hidden,true);
 $('familyClose').onclick=()=>setFamilySidebar(false,true);
 $('familySearch').oninput=renderFamilySidebar;
-$('familyAll').onclick=familyAll;$('familyBack').onclick=familyBack;$('familyReturn').onclick=familyBack;
+$('familyAll').onclick=familyAll;$('familyBack').onclick=familyBack;$('familyReturn').onclick=familyBack;$('familyHome').onclick=familyHome;$('familySetMain').onclick=saveMainFamily;$('familyForget').onclick=forgetMainFamily;
 document.addEventListener('click',e=>{
  const root=e.target.closest('[data-family-root]');
  if(root){familyNavigate({roots:[root.dataset.familyRoot],include:[],stopAt:[]},root.dataset.familyRoot);return}

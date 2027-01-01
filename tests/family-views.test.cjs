@@ -41,3 +41,12 @@ test('live-added relatives appear without overwriting the active family view',()
  assert(!p.visible.has('new'));const q=p.portals.get('mother').find(x=>x.kind==='parents');
  assert.equal(q.count,5);assert(describe([...fixture,person('new',['MG1','MG2'])],q.scope).visible.has('new'));
 });
+test('main-family suggestion uses only unique explicit self/father and oldest household',()=>{
+ const {suggestedMainRoots}=require('../dist/family-views.js');
+ const data=fixture.map(p=>({...p,role:p.id==='self'?'You':p.id==='father'?'Father':''}));
+ assert.deepEqual(suggestedMainRoots(data).sort(),['PG1','PG2']);
+ const uncertain=data.map(p=>p.id==='father'?{...p,role:''}:p);
+ assert.deepEqual(suggestedMainRoots(uncertain),[]);
+ const twoSelf=[...data,{...person('another'),role:'You'}];
+ assert.deepEqual(suggestedMainRoots(twoSelf),[]);
+});
