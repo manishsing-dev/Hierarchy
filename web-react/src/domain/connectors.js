@@ -1,4 +1,5 @@
 import {colorFor} from './colors.js';
+const connectionGroup=(kind,parents,children=[])=>{const a=[...new Set(parents)].sort(),b=[...new Set(children)].sort();return {key:JSON.stringify([kind,a,b]),kind,ids:[...new Set([...a,...b])]};};
 const curve=(a,b)=>'M '+a.x+' '+a.y+' C '+a.x+' '+(a.y+(b.y-a.y)*.54)+', '+b.x+' '+(b.y-(b.y-a.y)*.54)+', '+b.x+' '+b.y;
 export function connectors(members,positions){
  const groups=new Map(),ribbons=[],partnerships=[];
@@ -14,13 +15,14 @@ export function connectors(members,positions){
    const a=positions.get(p.id),b=positions.get(p.spouse);
    if(a.g===b.g){
     const [l,r]=a.x<b.x?[a,b]:[b,a];
-    if(r.x-l.x-l.w<=104)partnerships.push({id:'pair:'+p.id,x1:l.x+l.w,x2:r.x,y:l.cy});
+    if(r.x-l.x-l.w<=104)partnerships.push({id:'pair:'+p.id,group:connectionGroup('partner',[p.id,p.spouse]),x1:l.x+l.w,x2:r.x,y:l.cy});
    }
   }
  }
- let n=0;
- const add=(a,b,start,end)=>ribbons.push({id:'r'+n++,path:curve(a,b),a,b,start,end});
+ let n=0,group=null;
+ const add=(a,b,start,end)=>ribbons.push({id:'r'+n++,path:curve(a,b),a,b,start,end,group});
  for(const {ids,children} of groups.values()){
+  group=connectionGroup("parent",ids,children);
   const ps=ids.map(id=>positions.get(id)),ks=children.map(id=>positions.get(id));
   const py=Math.max(...ps.map(p=>p.y+p.h)),ky=Math.min(...ks.map(k=>k.y));
   if(ps.length===1&&ks.length===1||ky<=py){

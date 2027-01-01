@@ -225,3 +225,15 @@ test('explicit Super Canvas includes every canonical member exactly once, regard
  const main=describe(fixture,{main:true,roots:['PG1','PG2']},['mother'],['father','mother'],'father');
  assert(!main.visible.has('MG1'));
 });
+
+test('in-married spouses, including those without recorded parents, get a parents-link hint, not their lineage partners',()=>{
+ const {lineageRole}=require('../dist/family-views.js');
+ const people=[...fixture.map(p=>p.id==='uncle'?{...p,spouse:'uncle-wife'}:p),person('uncle-wife',[],'uncle')];
+ const scope={roots:['PG1','PG2']};
+ assert.equal(lineageRole(people,'father',scope),'lineage');
+ assert.equal(lineageRole(people,'uncle',scope),'lineage');
+ assert.equal(lineageRole(people,'mother',scope),'incoming-partner');
+ assert.equal(lineageRole(people,'uncle-wife',scope),'incoming-partner');
+ assert.equal(lineageRole(people,'elsewhere',scope),'other');
+ assert.equal(lineageRole(people,'uncle-wife',null),'unknown');
+});

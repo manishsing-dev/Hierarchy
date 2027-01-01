@@ -14,7 +14,7 @@ const members=[{id:'father',name:'Fixture Father',gen:0,role:'Father',terms:'m',
 const calls=[];
 w.HierarchyCloud={getState:()=>state,isOwner:()=>true,canView:()=>true,canEdit:()=>true,canContribute:()=>true,getPendingInvite:()=>'',init:async()=>({loaded:true,state,members}),listHistory:async()=>({entries:[],next_before:null}),listFamilyEvents:async()=>({events:[],total:0}),listFormerPartnerships:async()=>[],endPartnership:async(...args)=>{calls.push(['end',...args]);return {members}},linkExistingRelation:async(payload)=>{calls.push(['link',payload]);return {members}},saveFamilyEvent:async(row)=>({...row,id:'event1'}),removeFamilyEvent:async()=>({id:'event1'}),mergeDuplicates:async(...args)=>{calls.push(['merge',...args]);return {members}},replaceAllMembers:async list=>{calls.push(['replace',list]);return {members}}};
 const ctx=dom.getInternalVMContext();
-for(const file of ['journey.js','hierarchy-relationships.js','history.js','milestones.js','duplicate-merge.js','partnerships.js','family-views.js','life-dates.js','app.js'])vm.runInContext(fs.readFileSync(new URL(file,dist),'utf8'),ctx,{filename:file});
+for(const file of ['journey.js','hierarchy-relationships.js','history.js','milestones.js','duplicate-merge.js','partnerships.js','family-views.js','life-dates.js','relationship-highlight.js','app.js'])vm.runInContext(fs.readFileSync(new URL(file,dist),'utf8'),ctx,{filename:file});
 await new Promise(resolve=>setTimeout(resolve,0));
 assert.equal(d.getElementById('app').hidden,false);
 const execute=code=>vm.runInContext(code,ctx),byId=id=>d.getElementById(id);
@@ -386,6 +386,27 @@ console.log('PASS: one-step spouse household recommendation and joint-child navi
 const overviewBefore=execute("JSON.stringify(members)"),overviewPrefs=w.localStorage.getItem(localKey+':links'),overviewMain=w.localStorage.getItem(localKey),overviewPositions=execute("JSON.stringify(positions)"),overviewCalls=calls.length;
 byId('familySuperQuick').click();
 assert.equal(execute("familyScope.overview"),true);assert.match(byId('familyViewStatus').textContent,/Super Canvas/);
+assert(byId('superNavigator').hidden,'mobile starts with complete canvas');
+byId('superNavigatorToggle').click();assert(!byId('superNavigator').hidden);assert.equal(byId('superNavigatorToggle').getAttribute('aria-expanded'),'true');
+byId('superMemberSearch').value='fictional brother one';byId('superMemberSearch').dispatchEvent(new w.Event('input'));
+assert.equal(byId('superMembers').querySelectorAll('[data-super-member]').length,1);
+byId('superMembers').querySelector('[data-super-member="brother1"]').click();assert(byId('superNavigator').hidden);assert.equal(execute("selected"),'brother1');
+byId('superNavigatorToggle').click();byId('superMemberSearch').value='not an existing relative';byId('superMemberSearch').dispatchEvent(new w.Event('input'));assert.match(byId('superMembers').textContent,/No matching people/);
+byId('superNavigatorClose').click();assert(byId('superNavigator').hidden);assert.equal(calls.length,overviewCalls);
+// Hit the real spouse bar, then a real parent-child ribbon sampled by prepareConnections.
+const pairPoint=JSON.parse(execute("JSON.stringify((()=>{const p=partnerships.find(x=>x.group.ids.includes('father')&&x.group.ids.includes('mother'));return {x:(p.mid*scale+tx),y:(p.y*scale+ty),ids:p.group.ids}})())"));
+execute("superHoverTime=-100000");
+byId('viewport').dispatchEvent(new w.MouseEvent('pointermove',{bubbles:true,clientX:pairPoint.x,clientY:pairPoint.y}));
+assert.deepEqual([...d.querySelectorAll('#nodes .super-connected')].map(e=>e.dataset.node).sort(),pairPoint.ids.sort());
+byId('viewport').dispatchEvent(new w.MouseEvent('pointerleave'));assert(!d.querySelector('#nodes .super-connected'));
+byId('viewport').dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:pairPoint.x,clientY:pairPoint.y}));
+assert.deepEqual([...d.querySelectorAll('#nodes .super-connected')].map(e=>e.dataset.node).sort(),pairPoint.ids.sort());
+assert(!byId('superHighlightBar').hidden);byId('superHighlightClear').click();assert(!d.querySelector('#nodes .super-connected'));
+const cordPoint=JSON.parse(execute("JSON.stringify((()=>{const c=cords.find(c=>c.group?.ids.includes('self')&&c.group?.ids.includes('father'));const p=c.samples[24];return {x:p.x*scale+tx,y:p.y*scale+ty,ids:c.group.ids}})())"));
+byId('viewport').dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:cordPoint.x,clientY:cordPoint.y}));
+assert.deepEqual([...d.querySelectorAll('#nodes .super-connected')].map(e=>e.dataset.node).sort(),cordPoint.ids.sort());
+byId('superHighlightClear').click();assert(byId('superHighlightBar').hidden);
+
 assert.equal(d.querySelectorAll('#nodes article.node').length,JSON.parse(overviewBefore).length);
 assert(d.querySelector('#nodes .node[data-node="mg"]'));assert(d.querySelector('#nodes .node[data-node="joint-child"]'));assert(d.querySelector('#nodes .node[data-node="self"]'));
 assert(!d.querySelector('#nodes .family-portals'));assert(byId('familySetMain').hidden);
@@ -398,6 +419,24 @@ assert.equal(execute("JSON.stringify(members)"),overviewBefore);assert.equal(w.l
 byId('familySuperQuick').click();assert(!execute("familyScope?.overview"));assert.equal(execute("JSON.stringify(positions)"),overviewPositions);assert(!d.querySelector('#nodes .node[data-node="mg"]'));
 byId('familyForward').click();assert(execute("familyScope.overview"));byId('familyReturn').click();assert(!execute("familyScope?.overview"));
 console.log('PASS: complete combined Super Canvas, double spacing, mobile fit, exact exit/forward and no mutation.');
+// Paternal brothers are primary lineage, their wives' own parents get the link action even when absent.
+const newUncle={id:'uncle-new',name:'Fictional father brother',gen:1,terms:'m',parents:['pg'],spouse:'uncle-wife'};
+const newWife={id:'uncle-wife',name:'Fictional uncle wife',gen:1,terms:'f',parents:[],spouse:'uncle-new'};
+execute("applyRemoteData({members:"+JSON.stringify([...JSON.parse(execute("JSON.stringify(members)")),newUncle,newWife])+"});familyHome()");
+assert(d.querySelector('#nodes .node[data-node="uncle-wife"] [data-family-parents-new="uncle-wife"]'));
+assert(!d.querySelector('#nodes .node[data-node="uncle-new"] [data-family-separate]'));
+d.querySelector('#nodes .node[data-node="uncle-wife"] [data-family-parents-new]').click();
+assert.match(byId('modalTitle').textContent,/Link parents’ family/);assert(!byId('savePartnerFamilyLink'));byId('linkAddParent').click();
+[...d.querySelectorAll('#directRelations button')].find(b=>b.textContent==='Father').click();assert(byId('keepFamilySeparate').checked);byId('closeModal').click();
+console.log('PASS: in-married spouse link without parents, lineage brother not incorrectly separated; exact relationship highlight.');
+w.matchMedia=q=>({matches:false,addEventListener(){},removeEventListener(){}});byId('familySuperQuick').click();
+assert(!byId('superNavigator').hidden,'desktop opens explorer beside canvas');assert(byId('superMembers').querySelector('[data-super-member="uncle-wife"]'));
+byId('superNavigatorClose').click();assert(byId('superNavigator').hidden);assert(execute("familyScope.overview"));
+byId('superNavigatorToggle').click();execute("setLocked(true)");
+assert(byId('superNavigator').hidden);assert.equal(byId('superMembers').children.length,0);assert(byId('superHighlightBar').hidden);
+w.matchMedia=q=>({matches:q.includes('max-width'),addEventListener(){},removeEventListener(){}});execute("setLocked(false)");
+
+
 
 // Reset synthetic fixture for subsequent life-date tests.
 w.localStorage.removeItem(localKey+':links');w.localStorage.removeItem(localKey+':anchors');w.localStorage.removeItem(localKey+':lineage');w.localStorage.removeItem(localKey);

@@ -257,6 +257,15 @@
   for(const ancestor of lineage)for(const child of graph.children.get(ancestor)||[])lineage.add(child);
   return lineage.has(id);
  }
+ function lineageRole(members,id,scope){
+  const graph=index(members),roots=existing(scope?.roots,graph),person=graph.byId.get(id);
+  if(!roots.length||!person)return 'unknown';
+  const lineage=new Set(roots);
+  for(const ancestor of lineage)for(const child of graph.children.get(ancestor)||[])lineage.add(child);
+  if(lineage.has(id))return 'lineage';
+  const mate=graph.byId.get(person.spouse);
+  return mate?.spouse===id&&lineage.has(mate.id)?'incoming-partner':'other';
+ }
  function recommendPartnerLink(members,id,mainScope,keys=[]){
   const graph=index(members),person=graph.byId.get(id);
   if(person?.terms!=='f'||!primaryLineageDescendant(members,id,mainScope))return null;
@@ -276,5 +285,5 @@
   const main=project(graph,{roots,include:[],stopAt:[]});
   return main.has(id)&&!linked.scope.roots.some(r=>main.has(r))?roots:[];
  }
- return {describe,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeForMember,repairMainRoots,partnerFamilyLink,familyLink,isBoundaryLink,householdForMember,mainLineageForMember,suggestMainHousehold,primaryLineageDescendant,recommendPartnerLink};
+ return {describe,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeForMember,repairMainRoots,partnerFamilyLink,familyLink,isBoundaryLink,householdForMember,mainLineageForMember,suggestMainHousehold,primaryLineageDescendant,lineageRole,recommendPartnerLink};
 });

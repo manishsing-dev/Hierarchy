@@ -11,7 +11,7 @@ const people=[{id:'partner-a',name:'Alex Morgan',role:'Father',gen:1,terms:'m',s
 const state={configured:true,status:'live',user:{id:'fictional-owner'},role:'owner',isOwner:true,canView:true,canContribute:true,pendingCounts:{}};
 w.HierarchyCloud={getState:()=>state,isOwner:()=>true,canView:()=>true,canContribute:()=>true,canEdit:()=>true,getPendingInvite:()=>'',init:async()=>({loaded:true,state,members:people})};
 const ctx=dom.getInternalVMContext();
-for(const file of ['journey.js','hierarchy-relationships.js','history.js','milestones.js','duplicate-merge.js','partnerships.js','family-views.js','life-dates.js','app.js'])vm.runInContext(read(file),ctx,{filename:file});
+for(const file of ['journey.js','hierarchy-relationships.js','history.js','milestones.js','duplicate-merge.js','partnerships.js','family-views.js','life-dates.js','relationship-highlight.js','app.js'])vm.runInContext(read(file),ctx,{filename:file});
 await new Promise(r=>setTimeout(r,0));
 const syntheticPortrait='<svg xmlns="http://www.w3.org/2000/svg" width="300" height="370" viewBox="0 0 300 370"><rect width="300" height="370" rx="22" fill="#e2e6ef"/><circle cx="150" cy="118" r="59" fill="#a9adc3"/><path d="M30 338v-34c0-70 52-112 120-112s120 42 120 112v34" fill="#6b7294"/><rect x="10" y="10" width="280" height="350" rx="18" fill="none" stroke="#f9fafc" stroke-width="2"/></svg>';
 let cards=[];

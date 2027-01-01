@@ -52,5 +52,11 @@ export function useViewport(layout){
   const comfortable=clamp(Math.min(.95,(el.clientWidth-30)/b.w,(el.clientHeight-54)/b.h));
   setTransform(t=>{const scale=Math.max(t.scale,comfortable);return{scale,x:el.clientWidth/2-b.cx*scale,y:el.clientHeight/2-b.cy*scale}});
  }
- return {ref,transform,fit,zoom,focus,events:{onPointerDown,onPointerMove,onPointerUp:endPointer,onPointerCancel:endPointer}};
+ function jumpGeneration(g){
+  const row=[...layout.positions.values()].filter(p=>p.g===g),el=ref.current;if(!row.length||!el?.clientWidth||!el.clientHeight)return;
+  const left=Math.min(...row.map(p=>p.x)),right=Math.max(...row.map(p=>p.x+p.w)),top=Math.min(...row.map(p=>p.y)),bottom=Math.max(...row.map(p=>p.y+p.h));
+  const scale=Math.max(minimum(),Math.min(1.16,Math.max(1,el.clientWidth-30)/(right-left),Math.max(1,el.clientHeight-30)/(bottom-top)));
+  setTransform({x:el.clientWidth/2-(left+right)/2*scale,y:el.clientHeight/2-(top+bottom)/2*scale,scale});
+ }
+ return {ref,transform,fit,zoom,focus,jumpGeneration,events:{onPointerDown,onPointerMove,onPointerUp:endPointer,onPointerCancel:endPointer}};
 }

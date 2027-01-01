@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node hierarchy-db-smoke.mjs && node hierarchy-history-smoke.mjs && node --test hierarchy-relationships.test.cjs family-views.test.cjs life-dates.test.cjs && node hierarchy-milestones.test.cjs && node hierarchy-ui-smoke.mjs",
+    "test": "node hierarchy-db-smoke.mjs && node hierarchy-history-smoke.mjs && node --test hierarchy-relationships.test.cjs family-views.test.cjs life-dates.test.cjs relationship-highlight.test.cjs && node hierarchy-milestones.test.cjs && node hierarchy-ui-smoke.mjs",
     "test:partnership-v2": "node hierarchy-partnership-v2-smoke.mjs"
   },
   "devDependencies": {

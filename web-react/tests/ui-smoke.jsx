@@ -67,6 +67,10 @@ assert(q('.studio-shell [data-person="self"]'));assert(q('.studio-shell [data-pe
 await click(qa('.tree-controls button').find(b=>b.textContent==='Super Canvas'));
 assert(q('.studio-shell [data-person="child"]'));assert(q('.studio-shell [data-person="mg-a"]'));assert(q('.studio-shell [data-person="self"]'));
 assert(!q('.studio-shell .portal-badge'));assert.match(q('.tree-panel__head h2').textContent,/Super Canvas/);
+assert(q('.super-explorer'));const overviewSearch=q('#super-explorer-search');await act(async()=>{overviewSearch.value='';overviewSearch.dispatchEvent(new w.Event('input',{bubbles:true}))});assert(qa('.super-explorer-members button').length>3);
+await click(q('[aria-label="Hide tree navigator"]'));assert(!q('.super-explorer'));await click(qa('.tree-controls button').find(b=>b.textContent==='Explore'));assert(q('.super-explorer'));
+const hit=q('line[data-ribbon-hit]');assert(hit);await click(hit);assert.equal(qa('.studio-shell .super-connected').length,2);assert(q('.super-highlight-status'));await click(qa('.super-highlight-status button').find(b=>b.textContent==='Clear'));assert(!q('.super-connected'));
+
 await openNav();assert(qa('.family-sidebar button').find(b=>b.textContent.includes('Set as main family')).disabled);await closeNav();
 await click(qa('.tree-controls button').find(b=>b.textContent==='Exit overview'));assert(!q('.studio-shell [data-person="child"]'));
 
