@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {execFileSync} from 'node:child_process';
+import {layoutTree,TREE_METRICS} from '../src/domain/treeLayout.js';
+import {describe,rootScope,suggestedMainRoots} from '../src/domain/familyGraph.js';
+import {connectors} from '../src/domain/connectors.js';
+import {cardVariant} from '../src/domain/colors.js';
+import {BLOOD_GROUPS,redCellTypeCompatible,theoreticalDonorTypes,theoreticalRecipientTypes} from '../src/domain/bloodGroups.js';
+import {sampleRepository} from '../src/services/sampleFamily.js';
+const require=createRequire(import.meta.url),legacy=require('../../dist/family-views.js');
+test('pure React layout exactly matches the current legacy renderer for five fictional fixtures and double row gap',()=>{
+ const input=JSON.parse(execFileSync('node',['../android-native/parity/extract-web-layout.cjs','../dist/app.js'],{encoding:'utf8'}));
+ assert.equal(input.length,5);
+ for(const fixture of input){
+  const actual=layoutTree(fixture.members);
+  assert.equal(actual.width,fixture.width);assert.equal(actual.height,fixture.height);
+  assert.deepEqual([...actual.positions.values()].map(({id,x,y,w,h})=>({id,x,y,w,h})),fixture.boxes);
+ }
+ assert.equal(TREE_METRICS.rowGap,296);
+ const a=layoutTree([{id:'a',gen:0,parents:[]},{id:'b',gen:1,parents:['a']}]);
+ assert.equal(a.positions.get('b').y-a.positions.get('a').y-a.positions.get('a').h,296);
+});
+test('both graph engines produce identical IDs and linked portals for every sample root',()=>{
+ const members=sampleRepository.read();
+ for(const scope of [null,...members.map(p=>rootScope([p.id]))]){
+  const a=describe(members,scope),b=legacy.describe(members,scope);
+  assert.deepEqual([...a.visible],[...b.visible]);assert.deepEqual([...a.portals],[...b.portals]);
+ }
+ assert.deepEqual(suggestedMainRoots(members),legacy.suggestedMainRoots(members));
+});
+test('both family projections retain the shared person with one ID and no input mutation',()=>{
+ const members=sampleRepository.read(),before=JSON.stringify(members);
+ const roots=suggestedMainRoots(members),main=describe(members,rootScope(roots));
+ const maternal=main.portals.get('mother').find(p=>p.kind==='parents');
+ const other=describe(members,maternal.scope);
+ assert(main.visible.has('mother')&&other.visible.has('mother'));assert(!main.visible.has('mg-a'));
+ assert.equal(JSON.stringify(members),before);
+});
+test('connector geometry uses only visible endpoint groups and finite coordinates',()=>{
+ const p=describe(sampleRepository.read(),rootScope(['pg-b'])),layout=layoutTree(p.members);
+ const edges=connectors(p.members,layout.positions);assert(edges.ribbons.length>0);
+ for(const path of edges.ribbons){assert(Number.isFinite(path.a.x));assert(Number.isFinite(path.b.y));assert(!path.path.includes('NaN'))}
+});
+test('explicit gender term variants, deceased precedence, unknown neutral',()=>{
+ assert.equal(cardVariant({terms:'m'}),'male');assert.equal(cardVariant({terms:'f'}),'female');
+ assert.equal(cardVariant({terms:'n'}),'neutral');assert.equal(cardVariant({name:'John'}),'neutral');
+ assert.equal(cardVariant({terms:'f',death:'2020'}),'memorial');
+});
+const matrix={
+ 'O-':['O-'],'O+':['O-','O+'],'A-':['O-','A-'],'A+':['O-','O+','A-','A+'],
+ 'B-':['O-','B-'],'B+':['O-','O+','B-','B+'],
+ 'AB-':['O-','A-','B-','AB-'],'AB+':[...BLOOD_GROUPS]
+};
+test('educational red-cell ABO/Rh table matches all 64 pairs; unknown has no result',()=>{
+ for(const recipient of BLOOD_GROUPS){
+  assert.deepEqual(theoreticalDonorTypes(recipient),matrix[recipient]);
+  for(const donor of BLOOD_GROUPS)assert.equal(redCellTypeCompatible(donor,recipient),matrix[recipient].includes(donor));
+ }
+ assert.deepEqual(theoreticalRecipientTypes('O-'),BLOOD_GROUPS);assert.deepEqual(theoreticalRecipientTypes('AB+'),['AB+']);
+ assert.equal(redCellTypeCompatible('Unknown','A+'),null);assert.deepEqual(theoreticalDonorTypes(null),[]);
+});

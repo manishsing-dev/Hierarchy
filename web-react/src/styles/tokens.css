@@ -1,0 +1,47 @@
+:root {
+  color-scheme: light;
+  --bg: #f3f1fa;
+  --surface: #ffffff;
+  --surface-secondary: #f7f4fc;
+  --canvas: #f8f7fb;
+  --text: #282238;
+  --muted: #69647b;
+  --border: #e2d9ee;
+  --accent: #7951ce;
+  --accent-soft: #eee6fc;
+  --focus: #7951ce;
+  --partner-ribbon:#bd81d8;
+  --card-male:#267b93;
+  --card-female:#a25481;
+  --card-neutral:#847695;
+  --card-memorial:#716e66;
+  --shadow:0 12px 40px #42326420;
+  --danger:#a32239;
+  --radius-sm:10px;
+  --radius-md:16px;
+  --radius-lg:24px;
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-5:24px;
+  --touch:44px;
+  --drawer-width:80vw;
+  --sidebar-width:270px;
+}
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --bg:#10101b;
+  --surface:#1b1b2a;
+  --surface-secondary:#222135;
+  --canvas:#131320;
+  --text:#f5f3ff;
+  --muted:#a7a6bc;
+  --border:#363247;
+  --accent:#c0a2ff;
+  --accent-soft:#33294e;
+  --focus:#c0a2ff;
+  --partner-ribbon:#df9df1;
+  --shadow:0 18px 40px #03030b70;
+  --danger:#f6a0ac;
+}

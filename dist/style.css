@@ -663,3 +663,10 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 .family-snapshot .snapshot-stage{position:absolute;top:0;left:0;transform-origin:0 0}.family-snapshot .snapshot-nodes,.family-snapshot .snapshot-connections,.family-snapshot .snapshot-flowCanvas{position:absolute;inset:0}
 .family-snapshot .picker-toggle,.family-snapshot .canvas-tools{display:none}
 @media(max-width:850px){.family-drawer{width:100vw;padding:8px 8px env(safe-area-inset-bottom)}.family-drawer-actions .subtle-btn{display:none}}
+
+/* Declared member variants: restrained accents; memorial is distinct, not an error. */
+.node[data-variant="male"] .node-shell{border-color:#c9eaed}.node[data-variant="female"] .node-shell{border-color:#f1cfe1}.node[data-variant="neutral"] .node-shell{border-color:#e8e1f5}.node[data-variant="memorial"] .node-shell{border-color:#d5cabc}
+.node[data-variant="male"] .node-photo-box:before,.node[data-variant="female"] .node-photo-box:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(125deg,#ffffff0c 0,#ffffff0c 1px,transparent 1px,transparent 14px)}
+.node[data-variant="female"] .node-photo-box:before{background:radial-gradient(circle at 18% 20%,#ffffff15 0 2px,transparent 3px);background-size:18px 18px}
+.node[data-variant="memorial"] .avatar-monogram{--card-tint:#777168!important}
+.node-memorial{position:absolute;z-index:8;right:8px;bottom:45px;padding:4px 6px;background:#332e25e8;border:1px solid #ddccb2;border-radius:8px;color:#fff1d9;font-size:10px;font-weight:650;pointer-events:none}

@@ -1,0 +1,29 @@
+.studio-shell{height:100dvh;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3)}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) var(--space-3);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md)}
+.brand{display:flex;align-items:center;gap:var(--space-2)}.brand>span{font-size:30px;color:var(--accent)}.brand strong{display:block;letter-spacing:-.04em}.brand small{display:block;font-size:11px;color:var(--muted)}
+.top-actions,.drawer-actions{display:flex;gap:var(--space-2);align-items:center}
+.workspace{min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-3)}
+.workspace.has-sidebar{grid-template-columns:minmax(200px,var(--sidebar-width)) minmax(0,1fr)}
+.family-sidebar{display:flex;flex-direction:column;padding:var(--space-4);gap:var(--space-2);overflow:auto;overscroll-behavior:contain}
+.section-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.family-current{padding:var(--space-3);border:1px solid var(--accent);background:var(--accent-soft);border-radius:var(--radius-md);overflow-wrap:anywhere}
+.family-current small,.family-option small,.family-person small{display:block;margin-top:var(--space-1);color:var(--muted);font-size:11px}
+.family-sidebar h3{margin-top:var(--space-3)}
+.segmented{display:flex;gap:4px;padding:4px;border:1px solid var(--border);border-radius:var(--radius-sm)}
+.segmented button{flex:1;padding:6px 5px;border:0;background:transparent;color:var(--muted);border-radius:8px;min-height:36px;font-size:11px}
+.segmented button[aria-pressed="true"]{background:var(--accent-soft);color:var(--text)}
+.family-option{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:var(--space-2);white-space:normal}
+.family-person{display:flex;align-items:center;gap:var(--space-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:4px}
+.family-person>button:first-child{flex:1;text-align:left;border:0;background:none;padding:var(--space-2);min-height:var(--touch);overflow-wrap:anywhere}
+.family-person strong{display:block;font-size:13px}
+.family-drawer{position:fixed;inset:0 0 0 auto;width:var(--drawer-width);z-index:5;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-3);background:var(--bg);border-left:1px solid var(--border);box-shadow:-18px 0 50px #0006}
+.family-drawer .section-heading{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3)}
+.family-drawer .tree-panel{flex:1}
+.profile-shade{position:fixed;inset:0;z-index:8;background:#17142a66;display:flex;justify-content:flex-end;padding:var(--space-3)}
+.profile-panel{width:min(420px,100%);padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-3);overflow:auto}
+.profile-portrait{min-height:160px;border-radius:var(--radius-md);display:grid;place-items:center;background:linear-gradient(125deg,var(--card-tint),#242034);color:#fff;font-size:54px;font-weight:750}
+@media(max-width:850px){.studio-shell{padding:var(--space-2)}.workspace.has-sidebar{grid-template-columns:minmax(0,1fr)}.family-sidebar{position:fixed;left:8px;top:80px;bottom:8px;width:min(320px,calc(100vw - 16px));z-index:4}.topbar>.badge{display:none}.top-actions{gap:4px}.top-actions .button{padding:6px}.top-actions select{max-width:92px}.family-drawer{width:100vw}.drawer-actions .button{padding:8px;font-size:12px}}
+
+.blood-tags{display:flex;flex-wrap:wrap;gap:var(--space-2)}.medical-note{border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);background:var(--surface-secondary);font-size:12px;line-height:1.5}.medical-note strong{display:block;margin-bottom:4px}
+
+.profile-extras{padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);display:grid;gap:var(--space-2)}.profile-extras__form{display:grid;gap:var(--space-3)}.profile-extras__form label{display:grid;gap:var(--space-1);font-size:12px;color:var(--muted)}.profile-extras__form .share-check{display:flex;align-items:center;font-size:12px}.share-check input{min-height:auto}

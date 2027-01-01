@@ -184,6 +184,7 @@ function familyPortalMarkup(id){
 
 function avatar(p,extra=''){let style='',initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';if(safePhotoUrl(p?.photoUrl))style='background-image:url('+esc(p.photoUrl)+')';return '<div class="avatar '+extra+'" style="'+style+'" aria-hidden="true">'+(style?'':esc(initials))+'</div>'}
 function extractYear(v){const m=String(v||'').match(/\b(\d{4})\b/);return m?m[1]:String(v||'').trim()}
+function cardVariant(p){if(String(p.death||'').trim())return 'memorial';return p.terms==='m'?'male':p.terms==='f'?'female':'neutral'}
 function cardYears(p){const b=extractYear(p?.birth),d=extractYear(p?.death);if(b&&d)return b+'–'+d;if(b)return 'b. '+b;if(d)return 'd. '+d;return ''}
 function cardMedia(p){if(safePhotoUrl(p?.photoUrl))return '<div class="avatar card-photo" style="background-image:url('+esc(p.photoUrl)+')" aria-hidden="true"></div>';const c=autoColor(p?.id),initials=p?.name?.split(' ').filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';return '<div class="avatar card-photo avatar-monogram" style="--card-tint:'+esc(c)+'" aria-hidden="true">'+esc(initials)+'</div>'}
 function years(p){return p?.birth?(p.death?p.birth+' – '+p.death:p.birth+' – Present'):(p?.death?'Until '+p.death:'')}
@@ -205,7 +206,7 @@ function layout(){
     prepareConnections();updateTransform();return;
   }
   if(empty)empty.hidden=true;
-  const W=180,H=192,COUPLE_GAP=46,SIBLING_GAP=26,FAMILY_GAP=96,ROW_GAP=148,LABEL_LEFT=128;
+  const W=180,H=192,COUPLE_GAP=46,SIBLING_GAP=26,FAMILY_GAP=96,ROW_GAP=296,LABEL_LEFT=128;
   const byId=new Map(visibleMembers.map(m=>[m.id,m]));
   const idxMap=new Map(visibleMembers.map((m,i)=>[m.id,i]));
   const maxG=Math.max(...gs),minG=Math.min(...gs);
@@ -338,10 +339,10 @@ function layout(){
         const x=ux+idx*(W+COUPLE_GAP),isSel=p.id===selected,sub=cardYears(p),fullDates=years(p),roleLabel=p.role||'Member',loc=(p.location||'').trim(),bio=(p.bio||'').trim();
         positions[p.id]={id:p.id,x,y,w:W,h:H,g,cx:x+W/2,cy:y+H/2};
         const extraBits='<div class="node-expand-row"><span class="node-role-pill">'+esc(roleLabel)+'</span>'+(fullDates?'<span class="node-full-dates">'+esc(fullDates)+'</span>':'')+'</div>'+(loc?'<p class="node-extra-line">⌖ '+esc(loc)+'</p>':'')+(bio?'<p class="node-extra-bio">'+esc(bio)+'</p>':'');
-        html+='<article class="node gen-'+g+(projection.portals?.has(p.id)?' node-linked-family':'')+(isSel?' selected':'')+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+W+'px;height:'+H+'px;--card-h:'+H+'px">'
+        html+='<article class="node gen-'+g+(projection.portals?.has(p.id)?' node-linked-family':'')+(isSel?' selected':'')+'" data-variant="'+cardVariant(p)+'" data-node="'+esc(p.id)+'" style="left:'+x+'px;top:'+y+'px;width:'+W+'px;height:'+H+'px;--card-h:'+H+'px">'
           +'<div class="node-shell">'
             +'<div class="node-photo-box">'+familyPortalMarkup(p.id)+'<button type="button" class="node-action-trigger" data-member-menu="'+esc(p.id)+'" aria-haspopup="menu" aria-expanded="false" aria-label="More actions for '+esc(p.name)+'">⋯</button>'
-              +(isSel?'<i class="node-dot"></i>':'')
+              +(isSel?'<i class="node-dot"></i>':'')+(cardVariant(p)==='memorial'?'<span class="node-memorial">In memory</span>':'')
               +'<div class="portrait-slot"></div>'
               +'<div class="node-scrim" aria-hidden="true"></div>'
               +'<div class="node-primary-row">'

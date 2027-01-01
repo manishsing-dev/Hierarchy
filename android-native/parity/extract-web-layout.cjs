@@ -14,7 +14,7 @@ const fixtures=[
 const output=fixtures.map(members=>{
  const ctx={cloud:{canEdit:()=>true},members,positions:{},cords:[],partnerships:[],selected:null,stageW:920,stageH:760,$:()=>({style:{}}),
  gens:()=>[...new Set(members.map(x=>x.gen))].sort((a,b)=>a-b),generationLabel:()=>'Gen',esc:x=>String(x??''),
- cardYears:()=>'',years:()=>'',refreshFamilyProjection:()=>({members}),familyPortalMarkup:()=>'',closeMemberActions(){},cancelCamera(){},prepareConnections(){},updateTransform(){}};
+ cardYears:()=>'',years:()=>'',cardVariant:()=> 'neutral',refreshFamilyProjection:()=>({members}),familyPortalMarkup:()=>'',closeMemberActions(){},cancelCamera(){},prepareConnections(){},updateTransform(){}};
  vm.createContext(ctx);vm.runInContext(code+'\nlayout();',ctx);
  return {members, width:ctx.stageW,height:ctx.stageH, boxes:Object.values(ctx.positions).map(({id,x,y,w,h})=>({id,x,y,w,h}))};
 });
