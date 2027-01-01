@@ -50,7 +50,7 @@ function choosePath(){
  function preview(){
   result=pathBetween($('fromPerson').value,$('toPerson').value);
   $('traceNow').disabled=result.length<2;
-  const visible=HierarchyFamilyViews.describe(members,familyScope,savedFamilyLinks).visible;
+  const visible=HierarchyFamilyViews.describe(members,familyScope,savedFamilyLinks,familyMainAnchors).visible;
   crossesBoundary=savedFamilyLinks.length>0&&result.some(q=>!visible.has(q.id));
   $('traceNow').textContent=crossesBoundary?'Open destination family':reduceMotion.matches?'Show path':'Animate path';
   $('pathPreview').innerHTML=result.length<2?'<p class="modal-note">'+(result.length?'Choose two different people.':'No recorded connection yet. Add a parent or partner in Edit profile.')+'</p>':'<div class="kinTitle">'+esc(describePath(result))+'</div>'+result.map(({id,via})=>'<div class="hop">'+avatar(get(id))+'<strong>'+esc(get(id).name)+'</strong><small>'+via+'</small></div>').join('');

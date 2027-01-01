@@ -18,7 +18,9 @@ const q=selector=>document.querySelector(selector);
 const qa=selector=>[...document.querySelectorAll(selector)];
 async function click(element){assert(element);await act(async()=>element.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true})))}
 const portal=()=>q('.studio-shell [data-person="mother"] .portal-badge');
-assert(q('.family-sidebar'));
+async function openNav(){if(!q('.family-sidebar'))await click(qa('.top-actions button').find(b=>b.textContent.includes('Families')))}
+async function closeNav(){if(q('.family-sidebar'))await click(q('[aria-label="Close families"]'))}
+assert(!q('.family-sidebar'));await openNav();assert(q('.family-nav-drawer'));assert(q('.studio-shell').hasAttribute('inert'));await closeNav();
 assert(q('.studio-shell [data-person="mother"]'));
 assert(!q('.studio-shell [data-person="mg-a"]'));
 assert.equal(q('.studio-shell [data-person="father"]').dataset.variant,'male');
@@ -36,9 +38,9 @@ assert(q('.studio-shell').hasAttribute('inert'));
 const svgIds=qa('svg [id]').map(el=>el.id);assert.equal(new Set(svgIds).size,svgIds.length,'SVG gradient IDs are unique in both canvases');
 await click(q('[aria-label="Close linked family drawer"]'));assert(!q('.family-drawer'));
 assert(!q('.studio-shell').hasAttribute('inert'));assert(portal());
-const full=qa('.segmented button').find(b=>b.textContent==='Full canvas');await click(full);await click(portal());
+await openNav();const full=qa('.segmented button').find(b=>b.textContent==='Full canvas');await click(full);await closeNav();await click(portal());
 assert(!q('.family-drawer'));assert(q('.studio-shell [data-person="mg-a"]'));
-await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
+await openNav();await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
 assert(portal());
 await click(q('[aria-label="View profile Alex Morgan"]'));
 assert(q('[aria-label="Profile for Alex Morgan"]'));
@@ -47,15 +49,22 @@ assert(q('[name="bloodGroup"]'));assert(q('[name="email"]'));assert(q('[name="mo
 assert.match(q('.profile-extras').textContent,/Nothing is saved or transmitted/);
 await click(q('[aria-label="Close profile"]'));
 await click(q('[aria-label="View profile Jordan Taylor"]'));
-assert.match(q('.linked-family-preview').textContent,/No records are duplicated or changed/);
+assert(qa('.linked-family-preview').some(el=>/No records are duplicated or changed/.test(el.textContent)));
 await click(qa('.linked-family-preview button').find(b=>b.textContent==='Save and open linked family'));
 assert(q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="pg-a"]'));assert(!q('.studio-shell [data-person="self"]'));
-assert(q('.saved-family-row'));await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
+await openNav();assert(q('.saved-family-row'));await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
 assert(!q('.studio-shell [data-person="mg-a"]'));assert(q('.studio-shell [data-person="mother"]'));
-await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main canvas')));assert(!q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="aunt"]'));
-await click(q('[aria-label="Locate Maya Taylor"]'));assert(q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="self"]'));
-await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
-await click(q('[aria-label="Remove family shortcut"]'));assert(!q('.saved-family-row'));
+await openNav();await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main canvas')));assert(!q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="aunt"]'));
+await openNav();await click(q('[aria-label="Locate Maya Taylor"]'));assert(q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="self"]'));
+await openNav();await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
+await openNav();await click(q('[aria-label="Remove family shortcut"]'));assert(!q('.saved-family-row'));await closeNav();
+// Partner household is a distinct link type; other siblings stay on main.
+await click(q('[aria-label="View profile Jamie Morgan"]'));
+await click(qa('.linked-family-preview button').find(b=>b.textContent==='Link partner family'));
+assert(q('.studio-shell [data-person="child"]'));assert(!q('.studio-shell [data-person="self"]'));
+await openNav();await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
+assert(q('.studio-shell [data-person="self"]'));assert(q('.studio-shell [data-person="sister"]'));assert(!q('.studio-shell [data-person="child"]'));
+await openNav();await click(q('[aria-label="Remove family shortcut"]'));await closeNav();
 const guide=qa('.top-actions button').find(b=>b.textContent==='Blood groups');await click(guide);
 assert.match(q('.medical-note').textContent,/crossmatch/i);
 assert.match(q('.profile-panel').textContent,/No comparison/);

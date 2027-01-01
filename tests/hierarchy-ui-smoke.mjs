@@ -148,8 +148,8 @@ execute("setLocked(false);applyRemoteData({members:"+JSON.stringify(branchFixtur
 assert(byId('treeView').classList.contains('family-sidebar-open'));
 byId('familySearch').value='Paternal';byId('familySearch').dispatchEvent(new w.Event('input'));
 d.querySelector('[data-family-root="pg"]').click();
-assert.equal(byId('familySidebar').hidden,false,'desktop keeps the sidebar open after navigation');
-byId('familyClose').click();assert.equal(byId('familySidebar').hidden,true);
+assert.equal(byId('familySidebar').hidden,true,'desktop modal drawer closes after navigation');
+byId('familyToggle').click();assert(!byId('familySidebarBackdrop').hidden);byId('familyClose').click();assert.equal(byId('familySidebar').hidden,true);
 assert(!byId('treeView').classList.contains('family-sidebar-open'));
 assert.equal(d.querySelectorAll('.node').length,4,'collapsing sidebar does not reset tree');
 
@@ -320,6 +320,43 @@ execute("familyAll()");assert(!d.querySelector('#nodes .node[data-node="'+savedT
 execute("select("+JSON.stringify(savedTarget.member.id)+",false,false)");assert(d.querySelector('#nodes .node[data-node="'+savedTarget.member.id+'"]'));
 execute("familyHome()");
 console.log('PASS: main-family suggestion, persistent explicit view preference, linked cards, hidden-save anchor, right drawer/return/full canvas, mobile and account-scoped reset.');
+// Regression from screenshots: old saved parental shortcuts for both parents and
+// their married daughter must not hide the three children in the main household.
+const combined=[...mainFixture,{id:'brother1',name:'Fictional brother one',gen:2,parents:['father','mother']},{id:'brother2',name:'Fictional brother two',gen:2,parents:['father','mother']},{id:'sister',name:'Fictional sister',gen:2,parents:['father','mother'],spouse:'husband'},{id:'husband',name:'Fictional husband',gen:2,parents:['husband-parent'],spouse:'sister'},{id:'husband-parent',name:'Fictional in-law',gen:1,parents:[]},{id:'joint-child',name:'Fictional joint child',gen:3,parents:['sister','husband']}];
+execute("setLocked(true);setLocked(false)");
+const localKey=execute("preferredFamilyKey()");
+w.localStorage.setItem(localKey,JSON.stringify(['sister','husband']));
+w.localStorage.setItem(localKey+':links',JSON.stringify(['mother','father','sister']));
+w.localStorage.removeItem(localKey+':anchors');
+execute("applyRemoteData({members:"+JSON.stringify(combined)+"});setView('tree');familyHome()");
+for(const id of ['self','brother1','brother2','sister','father','mother'])assert(d.querySelector('#nodes .node[data-node="'+id+'"]'),id+' must stay on the main canvas');
+assert(!d.querySelector('#nodes .node[data-node="mg"]'));assert(!d.querySelector('#nodes .node[data-node="pg"]'));
+execute("select('self',true,false)");const mainAction=d.querySelector('[data-household-main="self"]');assert(mainAction);assert(d.querySelector('[data-family-link="self"]'));assert.match(d.querySelector('[data-connect="self"]').textContent,/Add family member/);mainAction.click();
+assert.deepEqual(JSON.parse(w.localStorage.getItem(localKey+':anchors')).sort(),['father','mother']);assert(d.querySelector('#nodes .node[data-node="brother1"]'));
+execute("setFamilySidebar(true)");assert.match(byId('savedFamilyLinks').textContent,/main protected/);
+byId('savedFamilyLinks').querySelector('[data-family-manage="sister"]').click();
+assert(byId('convertParentLink'));byId('convertParentLink').click();
+assert(!d.querySelector('#nodes .node[data-node="joint-child"]'));assert(d.querySelector('#nodes .node[data-node="self"]'));
+const partnerKey='partner:sister:husband';assert(execute("savedFamilyLinks.includes("+JSON.stringify(partnerKey)+")"));assert(!execute("savedFamilyLinks.includes('sister')"));
+execute("setFamilySidebar(true)");byId('savedFamilyLinks').querySelector('[data-family-saved="'+partnerKey+'"]').click();
+assert(d.querySelector('#nodes .node[data-node="joint-child"]'));assert(d.querySelector('#nodes .node[data-node="husband-parent"]'));assert(!d.querySelector('#nodes .node[data-node="self"]'));
+execute("familyHome();quickConnect('mother')");
+assert(byId('quickLinkFamily'));assert.match(byId('quickLinkFamily').textContent,/another family/);byId('closeModal').click();
+// Add a child while in mother's ancestor canvas. The saved child must be shown
+// in the main family, not hidden behind the ancestor boundary.
+byId('familyModeFull').click();execute("openSavedFamily('mother')");
+assert(!d.querySelector('#nodes .node[data-node="self"]'));
+let newChildPayload;
+w.HierarchyCloud.createMemberWithLinks=async payload=>{newChildPayload=payload;return {members:structuredClone(payload.allMembers)}};
+execute("quickConnect('mother')");[...d.querySelectorAll('#directRelations button')].find(b=>b.textContent==='Son').click();
+byId('quickName').value='New fictional son';byId('quickName').dispatchEvent(new w.Event('input'));
+await byId('quickForm').onsubmit(new w.Event('submit',{bubbles:true,cancelable:true}));
+assert(newChildPayload);assert.deepEqual([...newChildPayload.member.parents].sort(),['father','mother']);
+assert(d.querySelector('#nodes .node[data-node="'+newChildPayload.member.id+'"]'));assert(d.querySelector('#nodes .node[data-node="self"]'));assert.equal(execute("selected"),newChildPayload.member.id);
+console.log('PASS: old three-link household recovery, partner shortcut conversion, linked shared children and child-save navigation, modal family drawer.');
+// Reset synthetic fixture for subsequent life-date tests.
+w.localStorage.removeItem(localKey+':links');w.localStorage.removeItem(localKey+':anchors');w.localStorage.removeItem(localKey);
+execute("setLocked(true);setLocked(false);applyRemoteData({members:"+JSON.stringify(addFixture)+"});setView('tree')");
 // Exact calendar date support through the existing owner save workflow.
 let savedDateMember=null;w.HierarchyCloud.saveMember=async payload=>{savedDateMember=payload.member;return {members:structuredClone(payload.allMembers)}};
 w.HierarchyCloud.canContribute=()=>true;w.HierarchyCloud.isOwner=()=>true;

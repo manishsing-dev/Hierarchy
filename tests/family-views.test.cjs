@@ -114,3 +114,42 @@ test('fifty generated separate-family fixtures preserve identity and do not abso
   assert.equal(new Set(people.map(p=>p.id)).size,people.length);
  }
 });
+test('saving both parental links repairs a main home rooted in a now-separated ancestor household',()=>{
+ const {repairMainRoots}=require('../dist/family-views.js');
+ const people=[...fixture,person('brother1',['father','mother']),person('brother2',['father','mother'])];
+ const links=['mother','father'],roots=repairMainRoots(people,['PG1','PG2'],links);
+ assert.deepEqual(roots.sort(),['father','mother']);
+ const main=describe(people,{roots:['PG1','PG2'],main:true},links);
+ for(const id of ['father','mother','self','brother1','brother2'])assert(main.visible.has(id),id);
+ for(const id of ['PG1','PG2','MG1','MG2'])assert(!main.visible.has(id),id);
+ const ancestry=describe(people,scope('PG1'),links);assert(!ancestry.visible.has('self'),'explicit ancestor view remains separate');
+});
+test('marital household link keeps a sister and partner shared, moves only confirmed joint descendants and partner ancestry',()=>{
+ const {partnerFamilyLink,scopeForMember,familyLink}=require('../dist/family-views.js');
+ const data=[...fixture,person('sister',['father','mother'],'husband'),person('husband',['husband-parent'],'sister'),person('husband-parent'),person('joint',['sister','husband']),person('other-child',['sister']),person('next',['joint'])];
+ const link=partnerFamilyLink(data,'sister'),links=['mother',link.key];
+ assert(link.key.startsWith('partner:'));assert.equal(familyLink(data,link.key).partner,'husband');
+ const main=describe(data,{roots:['PG1'],main:true},links),branch=describe(data,link.scope,links);
+ for(const id of ['self','sister','husband','other-child'])assert(main.visible.has(id),id);
+ for(const id of ['husband-parent','joint','next'])assert(!main.visible.has(id),id);
+ for(const id of ['sister','husband','husband-parent','joint','next'])assert(branch.visible.has(id),id);
+ for(const id of ['self','father','mother','other-child'])assert(!branch.visible.has(id),id);
+ assert(main.portals.get('sister').some(p=>p.kind==='partner'));
+ assert.equal(scopeForMember(data,'joint',links).linkKey,link.key);
+ assert.equal(familyLink(data,link.key.replace('husband','unrelated')),null);
+ assert.equal(data.find(p=>p.id==='other-child').parents.length,1);
+});
+test('third parental shortcut of a married daughter cannot swallow her own parents and siblings',()=>{
+ const {repairMainRoots,partnerFamilyLink,isBoundaryLink,householdForMember}=require('../dist/family-views.js');
+ const data=[...fixture,person('sister',['father','mother'],'husband'),person('husband',['husband-parent'],'sister'),person('husband-parent'),person('joint',['sister','husband']),person('other-brother',['father','mother'])];
+ const links=['mother','father','sister'];
+ assert(!isBoundaryLink(data,'sister',links),'a parent shortcut for own daughter must not exclude main household');
+ const repaired=repairMainRoots(data,['sister','husband'],links);
+ assert.deepEqual(repaired.sort(),['father','mother']);
+ const main=describe(data,{roots:['sister','husband'],main:true},links);
+ for(const id of ['father','mother','self','other-brother','sister','husband'])assert(main.visible.has(id),id);
+ assert(!main.visible.has('MG1'));assert(!main.visible.has('PG1'));
+ const partner=partnerFamilyLink(data,'sister');const converted=['mother','father',partner.key];
+ const fixed=describe(data,{roots:householdForMember(data,'self'),main:true},converted,['father','mother']);
+ assert(fixed.visible.has('self'));assert(fixed.visible.has('other-brother'));assert(fixed.visible.has('sister'));assert(!fixed.visible.has('joint'));
+});

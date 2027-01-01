@@ -16,8 +16,8 @@ export function MemberCard({person,box,selected,portals=[],onSelect,onPortal,onP
     {tone==='memorial'&&<span className="member-card__memorial">In memory</span>}
    </div>
    <div className="member-card__tools"><Button className="member-card__open" aria-label={'View profile '+person.name} onClick={()=>onProfile(person.id)}><CardIcon name="profile"/>Profile</Button><Button className="member-card__open" aria-label={'Focus '+person.name} onClick={()=>onSelect(person.id)}><CardIcon name="focus"/>Focus</Button></div>
-   {portals.length>0&&<div className="member-card__portals">{portals.map(portal=><button key={portal.kind} type="button" className="portal-badge" aria-label={'Open '+(portal.kind==='parents'?'parents’ family':'other family')+' of '+person.name} onClick={()=>onPortal(portal)}>
-    <span>{portal.kind==='parents'?'Parents’ family':'Other family'}</span><strong><CardIcon name="link"/> {portal.count} linked</strong>
+   {portals.length>0&&<div className="member-card__portals">{portals.map(portal=><button key={portal.kind} type="button" className="portal-badge" aria-label={'Open '+(portal.kind==='parents'?'parents’ family':portal.kind==='partner'?'partner’s family':'children’s family')+' of '+person.name} onClick={()=>onPortal(portal)}>
+    <span>{portal.kind==='parents'?'Parents’ family':portal.kind==='partner'?'Partner’s family':'Children’s family'}</span><strong><CardIcon name="link"/> {portal.count} linked</strong>
    </button>)}</div>}
   </div>
  </article>;

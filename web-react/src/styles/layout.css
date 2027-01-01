@@ -27,3 +27,13 @@
 .blood-tags{display:flex;flex-wrap:wrap;gap:var(--space-2)}.medical-note{border:1px solid var(--border);border-radius:var(--radius-md);padding:var(--space-3);background:var(--surface-secondary);font-size:12px;line-height:1.5}.medical-note strong{display:block;margin-bottom:4px}
 
 .profile-extras{padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-md);display:grid;gap:var(--space-2)}.profile-extras__form{display:grid;gap:var(--space-3)}.profile-extras__form label{display:grid;gap:var(--space-1);font-size:12px;color:var(--muted)}.profile-extras__form .share-check{display:flex;align-items:center;font-size:12px}.share-check input{min-height:auto}
+
+/* Families is an overlay navigation drawer; the tree retains its full width. */
+.family-nav-overlay{position:fixed;inset:0;z-index:50;isolation:isolate}
+.family-nav-backdrop{position:absolute;inset:0;border:0;background:#100d1c60;backdrop-filter:blur(2px)}
+.family-nav-drawer{position:absolute!important;inset:0 auto 0 0!important;width:min(360px,94vw);height:100dvh;border-radius:0 22px 22px 0;overflow:auto;scrollbar-width:none;padding:24px 18px;box-shadow:14px 0 50px #15102544;animation:familyNavSlide .24s ease-out}
+.family-nav-drawer::-webkit-scrollbar{display:none}
+@media(max-width:850px){.family-nav-drawer{width:100vw;border-radius:0}}
+@keyframes familyNavSlide{from{transform:translateX(-104%)}to{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.family-nav-drawer{animation:none}}
+.member-card:has(.portal-badge:nth-child(3)) .member-card__media{height:165px;flex-basis:165px}

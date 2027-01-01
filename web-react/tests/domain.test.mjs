@@ -85,3 +85,14 @@ test('explicit links isolate default main view and linked member search in both 
  const main=describe(people,null,['mother']);assert(!main.visible.has('mg-a'));assert(!main.visible.has('aunt'));assert(main.visible.has('self'));
  const branch=describe(people,scopeForMember(people,'aunt',['mother']),['mother']);assert(!branch.visible.has('self'));assert(branch.visible.has('aunt'));
 });
+
+test('main household recovery and partner family are equivalent in legacy and React projections',async()=>{
+ const {repairMainRoots,partnerFamilyLink,householdForMember}=await import('../src/domain/familyGraph.js');const people=sampleRepository.read();
+ const old=['mother','father','sister'],fixed=repairMainRoots(people,['sister','husband'],old);
+ assert.deepEqual(fixed,legacy.repairMainRoots(people,['sister','husband'],old));
+ const main=describe(people,{roots:fixed,main:true},old);
+ assert(main.visible.has('self'));assert(main.visible.has('sister'));assert(!main.visible.has('pg-a'));
+ const link=partnerFamilyLink(people,'sister');assert.deepEqual(link,legacy.partnerFamilyLink(people,'sister'));
+ const newLinks=['mother','father',link.key];const home=describe(people,{roots:householdForMember(people,'self'),main:true},newLinks);
+ assert(home.visible.has('self'));assert(!home.visible.has('child'));assert(describe(people,link.scope,newLinks).visible.has('child'));
+});

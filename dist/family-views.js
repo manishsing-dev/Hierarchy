@@ -38,19 +38,69 @@
   // Invalid/cyclic ancestry is bounded by visited IDs; never loop or lose the bridge.
   return roots.length?roots:existing(targets,graph);
  }
- function separatedRegions(graph,ids){
+ function rawRegions(graph,ids){
   const regions=[];
-  for(const id of existing(ids,graph)){
-   const link=parentFamilyLinkForGraph(graph,id);if(!link)continue;
+  for(const key of new Set(ids||[])){
+   const link=familyLinkForGraph(graph,key);if(!link)continue;
    const full=project(graph,link.scope),exclusive=new Set(full);
-   exclusive.delete(id);exclusive.delete(graph.byId.get(id)?.spouse);
+   exclusive.delete(link.bridge);exclusive.delete(graph.byId.get(link.bridge)?.spouse);
    regions.push({link,full,exclusive});
   }
   return regions;
  }
+ function coreAnchors(graph,ids,explicit=[]){
+  const chosen=existing(explicit,graph);
+  if(chosen.length)return chosen;
+  const first=rawRegions(graph,ids).find(r=>r.link.kind==='parents');
+  if(!first)return [];
+  const id=first.link.bridge,mate=graph.byId.get(id)?.spouse;
+  return existing([id,graph.byId.get(mate)?.spouse===id?mate:null],graph);
+ }
+ function separatedRegions(graph,ids,explicit=[]){
+  const regions=rawRegions(graph,ids),core=coreAnchors(graph,ids,explicit);
+  // A descendant's own-parent shortcut must never take the user's core
+  // household away. The correct link there is that descendant's partner family.
+  return regions.filter(r=>r.link.kind!=='parents'||!core.some(id=>r.exclusive.has(id)));
+ }
+ function isBoundaryLink(members,key,ids,anchors=[]){
+  return separatedRegions(index(members),ids,anchors).some(r=>r.link.key===key);
+ }
+ function householdForMember(members,id){
+  const graph=index(members),person=graph.byId.get(id);if(!person)return [];
+  const parents=existing(person.parents,graph);if(parents.length)return parents;
+  const mate=graph.byId.get(person.spouse);
+  return existing([id,mate?.spouse===id?mate.id:null],graph);
+ }
+ // A saved home is not an ancestor-only portal. If both sides are linked,
+ // replace roots swallowed by a linked region with that region's shared
+ // household rather than stopping at a parent and losing their children.
+ function repairedHomeRoots(graph,ids,regions){
+  let roots=existing(ids,graph),seen=new Set();
+  for(let step=0;step<=regions.length;step++){
+   const conflict=regions.find(r=>roots.some(id=>r.exclusive.has(id)));
+   if(!conflict)return roots;
+   const bridge=conflict.link.bridge,mate=graph.byId.get(bridge)?.spouse;
+   const next=existing([bridge,graph.byId.get(mate)?.spouse===bridge?mate:null],graph);
+   const key=next.slice().sort().join('|');
+   if(seen.has(key))break;
+   seen.add(key);roots=next;
+  }
+  return roots.filter(id=>!regions.some(r=>r.exclusive.has(id)));
+ }
+ function repairMainRoots(members,ids,linkedIds=[],anchors=[]){
+  const graph=index(members),core=coreAnchors(graph,linkedIds,anchors),eligible=separatedRegions(graph,linkedIds,anchors);
+  const invalid=rawRegions(graph,linkedIds).filter(r=>!eligible.some(e=>e.link.key===r.link.key));
+  let roots=existing(ids,graph);
+  // Repair a previous home that was accidentally replaced by a descendant
+  // and their spouse when its parental branch was erroneously separated.
+  if(core.length&&invalid.some(r=>roots.includes(r.link.bridge)||roots.includes(graph.byId.get(r.link.bridge)?.spouse))
+      &&!core.every(id=>project(graph,{roots}).has(id)))roots=core;
+  return repairedHomeRoots(graph,roots,eligible);
+ }
  function scopedVisible(graph,scope,regions){
-  const explicit=regions.find(r=>scope?.stopAt?.includes(r.link.bridge));
-  const active=explicit||regions.filter(r=>scope?.roots?.length&&scope.roots.every(id=>r.exclusive.has(id))).sort((a,b)=>a.full.size-b.full.size)[0];
+  if(scope?.main){const roots=repairedHomeRoots(graph,scope.roots,regions);scope=roots.length?{...scope,roots,stopAt:[],include:[]}:null}
+  const explicit=scope?.linkKey?regions.find(r=>r.link.key===scope.linkKey):regions.find(r=>r.link.kind==='parents'&&scope?.stopAt?.includes(r.link.bridge));
+  const active=scope?.main?null:explicit||regions.filter(r=>scope?.roots?.length&&scope.roots.every(id=>r.exclusive.has(id))).sort((a,b)=>a.full.size-b.full.size)[0];
   const bounded=active?{...scope,stopAt:[...new Set([...(scope.stopAt||[]),active.link.bridge])]}:scope;
   const visible=project(graph,bounded);
   if(active)for(const id of [...visible])if(!active.full.has(id))visible.delete(id);
@@ -62,13 +112,14 @@
   }
   return visible;
  }
- function scopeForMember(members,id,linkedIds=[]){
+ function scopeForMember(members,id,linkedIds=[],anchors=[]){
   const graph=index(members);
-  const match=separatedRegions(graph,linkedIds).filter(r=>r.exclusive.has(id)).sort((a,b)=>a.full.size-b.full.size)[0];
+  const match=separatedRegions(graph,linkedIds,anchors).filter(r=>r.exclusive.has(id)).sort((a,b)=>a.full.size-b.full.size)[0];
   return match?.link.scope||(linkedIds.length&&graph.byId.has(id)?{roots:[id],include:[],stopAt:[]}:null);
  }
- function describe(members,scope,linkedIds=[]){
-  const graph=index(members),regions=separatedRegions(graph,linkedIds),valid=!!scope&&existing(scope.roots,graph).length>0;
+ function describe(members,scope,linkedIds=[],anchors=[]){
+  if(scope?.main){const repaired=repairMainRoots(members,scope.roots,linkedIds,anchors);if(repaired.length)scope={...scope,roots:repaired}}
+  const graph=index(members),regions=separatedRegions(graph,linkedIds,anchors),valid=!!scope&&existing(scope.roots,graph).length>0;
   const visible=scopedVisible(graph,valid?scope:null,regions),portals=new Map();
   if(valid||regions.length){
    for(const id of visible){
@@ -82,12 +133,19 @@
      const count=[...next].filter(p=>!visible.has(p)).length;
      if(count)entries.push({kind,scope:destination,count,bridge:id});
     }
-    const saved=regions.find(r=>r.link.bridge===id);
+    const saved=regions.find(r=>r.link.kind==='parents'&&r.link.bridge===id);
     if(saved&&parentIds.length){
      const count=[...scopedVisible(graph,saved.link.scope,regions)].filter(x=>!visible.has(x)).length;
      if(count)entries.push({...saved.link,count});
     }else add('parents',rootsBehind(graph,parentIds,visible),[id]);
-    add('children',childIds,[]);
+    const marital=regions.find(r=>r.link.kind==='partner'&&r.link.bridge===id);
+    if(marital&&scope?.linkKey!==marital.link.key){
+     const count=[...scopedVisible(graph,marital.link.scope,regions)].filter(x=>!visible.has(x)).length;
+     entries.push({...marital.link,count});
+     // If a child is hidden in the intentionally linked shared household, do
+     // not offer a competing shortcut that expands that same branch.
+     add('children',childIds.filter(child=>!marital.exclusive.has(child)),[]);
+    }else add('children',childIds,[]);
     if(entries.length)portals.set(id,entries);
    }
   }
@@ -122,11 +180,32 @@
   if(!targets.length)return null;
   const roots=rootsBehind(graph,targets,new Set([id])).filter(p=>p!==id);
   if(!roots.length)return null;
-  const scope={roots,include:[id],stopAt:[id]};
+  const scope={roots,include:[id],stopAt:[id],linkKey:id};
   const visible=project(graph,scope);
-  return {kind:'parents',bridge:id,scope,count:visible.size};
+  return {kind:'parents',key:id,bridge:id,scope,count:visible.size};
  }
  function parentFamilyLink(members,id){return parentFamilyLinkForGraph(index(members),id)}
+ function partnerFamilyLinkForGraph(graph,id,expectedPartner){
+  const person=graph.byId.get(id),mate=graph.byId.get(person?.spouse);
+  if(!mate||mate.spouse!==id||expectedPartner&&mate.id!==expectedPartner)return null;
+  const key='partner:'+id+':'+mate.id;
+  const shared=new Set([id,mate.id]);
+  const roots=rootsBehind(graph,existing(mate.parents,graph),shared).filter(x=>!shared.has(x));
+  const partnerChildren=new Set(graph.children.get(mate.id)||[]);
+  const joint=(graph.children.get(id)||[]).filter(child=>partnerChildren.has(child));
+  const scope={roots:[...new Set([...(roots.length?roots:[mate.id]),...joint])],include:[id,mate.id],stopAt:[id,mate.id],linkKey:key};
+  return {kind:'partner',key,bridge:id,partner:mate.id,scope,count:project(graph,scope).size};
+ }
+ function partnerFamilyLink(members,id){return partnerFamilyLinkForGraph(index(members),id)}
+ function familyLinkForGraph(graph,key){
+  if(typeof key!=='string')return null;
+  if(key.startsWith('partner:')){
+   const parts=key.split(':');
+   return parts.length===3?partnerFamilyLinkForGraph(graph,parts[1],parts[2]):null;
+  }
+  return parentFamilyLinkForGraph(graph,key);
+ }
+ function familyLink(members,key){return familyLinkForGraph(index(members),key)}
  // A possible main view, never automatically selected: the partner's oldest
  // unambiguous household must exclude the linked parent's ancestral roots.
  function partnerHomeForLink(members,id){
@@ -139,5 +218,5 @@
   const main=project(graph,{roots,include:[],stopAt:[]});
   return main.has(id)&&!linked.scope.roots.some(r=>main.has(r))?roots:[];
  }
- return {describe,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeForMember};
+ return {describe,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeForMember,repairMainRoots,partnerFamilyLink,familyLink,isBoundaryLink,householdForMember};
 });

@@ -1,0 +1,18 @@
+/* Families is an overlay drawer, never an inline column that shrinks the tree. */
+.family-sidebar-backdrop{position:fixed;inset:0;z-index:60;background:#100d1c66;backdrop-filter:blur(2px);border:0;cursor:default}
+.family-sidebar-backdrop[hidden],.family-sidebar[hidden]{display:none!important}
+.family-sidebar{position:fixed!important;z-index:61;left:0;top:0;bottom:0;width:min(360px,94vw);max-width:100%;height:100dvh;border-radius:0 22px 22px 0;padding:24px 18px 28px;gap:12px;border:0;border-right:1px solid var(--line);overflow:auto;scrollbar-width:none;overscroll-behavior:contain;box-shadow:14px 0 50px #15102544;animation:familySlideIn .24s cubic-bezier(.2,.8,.25,1)}
+.family-sidebar::-webkit-scrollbar{display:none}
+.family-sidebar .family-heading{position:sticky;top:-24px;z-index:1;background:var(--panel);padding:14px 0;border-bottom:1px solid var(--line)}
+.family-sidebar .family-heading h2{font-size:24px;letter-spacing:-.03em}
+.family-sidebar .family-active,.family-sidebar .family-choice{border-radius:14px}
+.family-sidebar .family-choice strong{font-size:14px;line-height:1.25}
+.family-sidebar .family-choice small{font-size:11px;line-height:1.3}
+.family-sidebar .family-help{font-size:12px;line-height:1.5}
+@media(min-width:851px){.tree-layout.no-sidebar.family-sidebar-open{grid-template-columns:minmax(0,1fr)!important;gap:0!important}.tree-layout.no-sidebar.family-sidebar-open .tree-area{grid-column:1!important}}
+@media(max-width:850px){.family-sidebar{width:100vw;border-radius:0;padding:calc(12px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));border:0}.family-sidebar .family-heading{top:calc(-12px - env(safe-area-inset-top))}}
+@keyframes familySlideIn{from{transform:translateX(-104%)}to{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.family-sidebar{animation:none}}
+.family-add-choices{display:grid;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.family-add-choices .subtle-btn{min-height:44px;text-align:left}
+.node-card-base:has(.family-portal:nth-child(3)) .node-photo-box{height:165px;flex-basis:165px}

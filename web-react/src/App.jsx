@@ -20,23 +20,23 @@ import './styles/card.css';
 export function FamilyWorkspace({members,preview=true,role,onSignOut}){
  const theme=useTheme(),navigation=useFamilyNavigation(members);
  const [mobile,setMobile]=useState(()=>globalThis.matchMedia?.('(max-width: 850px)').matches??false);
- const [sidebar,setSidebar]=useState(!mobile);
+ const [sidebar,setSidebar]=useState(false);
  const [profile,setProfile]=useState(null),[bloodGuide,setBloodGuide]=useState(false);
  useEffect(()=>{const q=globalThis.matchMedia?.('(max-width: 850px)');if(!q)return;const fn=()=>{setMobile(q.matches);if(q.matches)setSidebar(false)};q.addEventListener('change',fn);return()=>q.removeEventListener('change',fn)},[]);
  function onProfile(id){setProfile(id)}
  function onLocate(id){setProfile(null);navigation.closeDrawer();navigation.select(id)}
  const drawerActive=!!navigation.drawer;
  return <>
-  <div className="studio-shell" inert={drawerActive||!!profile||bloodGuide?true:undefined}>
+  <div className="studio-shell" inert={drawerActive||!!profile||bloodGuide||sidebar?true:undefined}>
    <TopBar preview={preview} role={role} onSignOut={onSignOut} preference={theme.preference} onTheme={theme.setPreference} onSidebar={()=>setSidebar(v=>!v)} onBloodGuide={()=>setBloodGuide(true)}/>
-   <main className={'workspace'+(sidebar?' has-sidebar':'')}>
-    {sidebar&&<FamilySidebar preview={preview} members={members} navigation={navigation} mobile={mobile} onClose={()=>setSidebar(false)}/>}
+   <main className="workspace">
     <TreeCanvas title={scopeName(members,navigation.main.scope)} total={members.length} projection={navigation.primary} selected={navigation.main.selected} onSelect={id=>navigation.select(id)} onPortal={p=>{navigation.openPortal(p,{mobile});if(mobile)setSidebar(false)}} onProfile={onProfile}/>
    </main>
   </div>
+  {sidebar&&<FamilySidebar preview={preview} members={members} navigation={navigation} mobile={mobile} onClose={()=>setSidebar(false)}/>}
   <div inert={profile||bloodGuide?true:undefined}><FamilyDrawer members={members} navigation={navigation} mobile={mobile} onProfile={onProfile}/></div>
   {bloodGuide&&<BloodGroupGuide onClose={()=>setBloodGuide(false)}/>}
-  <ProfilePanel preview={preview} person={members.find(p=>p.id===profile)} members={members} onClose={()=>setProfile(null)} onLocate={onLocate} linked={navigation.links.some(link=>link.bridge===profile)} onSaveLink={(id,asMain)=>{setProfile(null);navigation.saveLink(id,{mobile,asMain})}} onForgetLink={navigation.forgetLink}/>
+  <ProfilePanel preview={preview} person={members.find(p=>p.id===profile)} members={members} onClose={()=>setProfile(null)} onLocate={onLocate} linked={navigation.links.some(link=>link.bridge===profile&&link.kind==='parents')} partnerLinked={navigation.links.some(link=>link.bridge===profile&&link.kind==='partner')} onUseMain={id=>{setProfile(null);navigation.useHouseholdMain(id)}} onSaveLink={(id,asMain)=>{setProfile(null);navigation.saveLink(id,{mobile,asMain})}} onForgetLink={navigation.forgetLink}/>
  </>;
 }
 
