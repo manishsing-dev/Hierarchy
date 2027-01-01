@@ -286,8 +286,17 @@ function refreshFamilyProjection(){
  repairFamilyHome(isMainScope());
  if(familyScope?.linkKey){const link=savedFamilyLink(familyScope.linkKey);if(link)familyScope=link.scope;else familyScope=mainRootsValid(familyHomeRoots)?currentMainScope():null;}
  if(familyHomeRoots.length&&!mainRootsValid(familyHomeRoots)){familyHomeRoots=[];familyHomeMode='';try{if(familyHomeKey)localStorage.removeItem(familyHomeKey)}catch{}}
+ const validHistory=entry=>!entry.scope?.connection||HierarchyFamilyViews.connectionValid(members,entry.scope.connection);
+ familyTrail=familyTrail.filter(validHistory);familyAhead=familyAhead.filter(validHistory);
  let projection=HierarchyFamilyViews.describe(members,familyScope,savedFamilyLinks,familyMainAnchors,familyMainLineage);
- if(familyScope&&!projection.valid){familyScope=null;familyTrail=[];familyAhead=[];projection=HierarchyFamilyViews.describe(members,null,savedFamilyLinks,familyMainAnchors,familyMainLineage)}
+ if(familyScope?.connection&&!projection.valid){
+  familyScope={overview:true,roots:[],include:[],stopAt:[]};selected=null;
+  if(familyTrail.at(-1)?.scope?.overview)familyTrail.pop();
+  if(familyAhead.at(-1)?.scope?.overview)familyAhead.pop();
+  projection=HierarchyFamilyViews.describe(members,familyScope,savedFamilyLinks,familyMainAnchors,familyMainLineage);
+  projection.focusRecovered=true;
+  if(members.length)toast('This connection changed. Returned to Super Canvas.');
+ }else if(familyScope&&!projection.valid){familyScope=null;familyTrail=[];familyAhead=[];projection=HierarchyFamilyViews.describe(members,null,savedFamilyLinks,familyMainAnchors,familyMainLineage)}
  if(selected&&!projection.visible.has(selected))selected=null;
  familyProjection=projection;resetSuperHighlight();renderFamilySidebar();updateSuperNavigator();
  return projection;
@@ -313,7 +322,7 @@ function familyAll(){
 }
 function restoreFamilyView(prior){
  endPath();closeInspector();familyScope=prior.scope;selected=prior.selected;
- layout();if(prior.scope&&!familyScope)initialFit();else cameraTo(prior.tx,prior.ty,prior.scale,false);
+ layout();if(familyProjection?.focusRecovered||prior.scope&&!familyScope)initialFit();else cameraTo(prior.tx,prior.ty,prior.scale,false);
  if(!$('familySidebar').hidden)setFamilySidebar(false,true);
 }
 function familyBack(){
@@ -586,7 +595,7 @@ function layout(){
   stageH=Math.max(680,y-ROW_GAP+48);
   $('nodes').innerHTML=html;syncAlbumPortals();
   $('stage').style.width=stageW+'px';$('stage').style.height=stageH+'px';
-  prepareConnections();updateTransform();
+  prepareConnections();updateTransform();if(projection.focusRecovered)initialFit();
 }
 // Each branch uses a coherent palette; converging and branching streams share
 // the same color at their junction rather than changing abruptly.

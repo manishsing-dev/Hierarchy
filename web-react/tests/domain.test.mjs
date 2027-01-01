@@ -171,3 +171,14 @@ test('secondary household cards match live web without re-rooting their other fa
   assert(a.portals.get('daughter')?.some(p=>p.kind==='children'));
  }
 });
+
+test('React and legacy both reject stale focused partner or parent ribbons',async()=>{
+ const p=(id,parents=[],spouse=null)=>({id,gen:parents.length?1:0,parents,spouse});
+ const people=[p('a',[],'b'),p('b',[],'a'),p('c',['a','b']),p('other')];
+ const ended=people.map(p=>({...p,spouse:null})),removed=people.filter(p=>p.id!=='b'),relinked=people.map(p=>p.id==='c'?{...p,parents:['a']}:p);
+ for(const data of [people,ended,removed,relinked,[]])for(const kind of ['partner','parent']){
+  const scope={connection:{kind,parents:['a','b']}};
+  const a=describe(data,scope),b=legacy.describe(data,scope);assert.equal(a.valid,b.valid);assert.deepEqual(a.members,b.members);
+  if(data===removed||!data.length||data===ended&&kind==='partner'||data===relinked&&kind==='parent')assert(!a.valid);
+ }
+});

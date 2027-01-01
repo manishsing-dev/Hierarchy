@@ -1,15 +1,26 @@
-import {connectionScope} from '../domain/connectionFocus.js';
+import {connectionScope,connectionValid} from '../domain/connectionFocus.js';
 import {useMemo,useState} from 'react';
 import {describe,rootScope,suggestedMainRoots,parentFamilyLink,partnerHomeForLink,scopeForMember,repairMainRoots,familyLink,householdForMember,mainLineageForMember,suggestMainHousehold} from '../domain/familyGraph.js';
 export function useFamilyNavigation(members){
  const [homeRoots,setHomeRoots]=useState(()=>suggestedMainRoots(members));
- const [main,setMain]=useState(()=>{const roots=suggestedMainRoots(members);return {scope:roots.length?{...rootScope(roots),main:true}:null,selected:null}});
- const [trail,setTrail]=useState([]);const [ahead,setAhead]=useState([]);
+ const [mainState,setMain]=useState(()=>{const roots=suggestedMainRoots(members);return {scope:roots.length?{...rootScope(roots),main:true}:null,selected:null}});
+ const [trailState,setTrail]=useState([]);const [aheadState,setAhead]=useState([]);
  const [drawer,setDrawer]=useState(null);
  const [drawerTrail,setDrawerTrail]=useState([]);const [drawerAhead,setDrawerAhead]=useState([]);
  const [openMode,setOpenMode]=useState('drawer');
  const [savedLinks,setSavedLinks]=useState([]);
  const [anchors,setAnchors]=useState([]);const [lineage,setLineage]=useState(null);
+ // Prune stale ribbon history before rendering or permitting navigation.
+ const validEntry=entry=>!entry.scope?.connection||connectionValid(members,entry.scope.connection);
+ let trail=trailState.filter(validEntry),ahead=aheadState.filter(validEntry),main=mainState;
+ if(!validEntry(mainState)){
+  main={scope:{overview:true,roots:[],include:[],stopAt:[]},selected:null};
+  if(trail.at(-1)?.scope?.overview)trail=trail.slice(0,-1);
+  if(ahead.at(-1)?.scope?.overview)ahead=ahead.slice(0,-1);
+  setMain(main);
+ }
+ if(trail.length!==trailState.length)setTrail(trail);
+ if(ahead.length!==aheadState.length)setAhead(ahead);
  const repairedHome=useMemo(()=>repairMainRoots(members,homeRoots,savedLinks,anchors,lineage),[members,homeRoots,savedLinks,anchors,lineage]);
  const homeScope=repairedHome.length?{...rootScope(repairedHome),main:true}:null;
  const links=useMemo(()=>savedLinks.map(id=>familyLink(members,id)).filter(Boolean),[savedLinks,members]);
@@ -47,7 +58,7 @@ export function useFamilyNavigation(members){
  function all(){setTrail([]);setAhead([]);setMain({scope:links.length?homeScope:null,selected:null});setDrawer(null);setDrawerTrail([]);setDrawerAhead([])}
  function home(){remember();setMain({scope:homeScope,selected:null});setDrawer(null);setDrawerTrail([]);setDrawerAhead([])}
  function superCanvas(){if(!main.scope?.overview)openFull({overview:true,roots:[],include:[],stopAt:[]})}
- function focusConnection(group){const scope=connectionScope(group);if(main.scope?.overview&&scope)openFull(scope)}
+ function focusConnection(group){const scope=connectionScope(group);if(main.scope?.overview&&scope&&connectionValid(members,scope.connection))openFull(scope)}
  function setHome(){
   if(!main.scope||main.scope.overview||main.scope.connection||main.scope.include?.length)return;
   setLineage(null);const roots=repairMainRoots(members,main.scope.roots,savedLinks,anchors);setHomeRoots(roots);setMain(prev=>({...prev,scope:{...rootScope(roots),main:true}}));

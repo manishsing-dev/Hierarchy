@@ -262,3 +262,17 @@ test('secondary root-partner children remain as shared cards without absorbing t
  assert(!describe(noReciprocal,scope('root')).visible.has('daughter'));
  assert.equal(JSON.stringify(people),original);
 });
+
+test('stale focused ribbons are invalid, including removed roots and a former co-parent group',()=>{
+ const people=[person('a',[],'b'),person('b',[],'a'),person('c',['a','b']),person('elsewhere')];
+ const pair={connection:{kind:'partner',parents:['a','b']}},parent={connection:{kind:'parent',parents:['a','b']}};
+ assert(describe(people,pair).valid);assert(describe(people,parent).valid);
+ const ended=people.map(p=>p.id==='a'||p.id==='b'?{...p,spouse:null}:p);
+ assert(!describe(ended,pair).valid);assert(describe(ended,parent).valid,'ending a partnership must not end recorded parentage');
+ const removed=people.filter(p=>p.id!=='b');
+ for(const scope of [pair,parent]){const x=describe(removed,scope);assert(!x.valid);assert.equal(x.members.length,0)}
+ const relinked=people.map(p=>p.id==='c'?{...p,parents:['a']}:p);
+ assert(!describe(relinked,parent).valid);assert(describe(relinked,pair).valid);
+ assert(!describe([],pair).valid);
+ assert.equal(describe(ended,{overview:true}).members.length,4);
+});

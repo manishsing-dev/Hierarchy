@@ -135,5 +135,20 @@ failedSignOut=true;await click(qa('.top-actions button').find(b=>b.textContent==
 assert(!q('[data-person]'));assert(!q('input[name="email"]'));assert.match(q('.auth-card').textContent,/Could not confirm sign-out/);
 await act(async()=>{notify({event:'TOKEN_REFRESHED',identity:'test-user'});await new Promise(r=>setTimeout(r,5))});assert(!q('[data-person]'));
 failedSignOut=false;await click(qa('.auth-card button').find(b=>b.textContent==='Sign out / clear session'));assert(q('input[name="email"]'));
+// Exercise live prop refresh on the real workspace, not just the projection helper.
+const {FamilyWorkspace}=await import('../src/App.jsx');
+const focusData=[{id:'fa',name:'A',gen:0,parents:[],spouse:'fb'},{id:'fb',name:'B',gen:0,parents:[],spouse:'fa'},{id:'fc',name:'Child',gen:1,parents:['fa','fb']},{id:'fo',name:'Other',gen:0,parents:[]}];
+async function focusRefresh(members){await act(async()=>root.render(<FamilyWorkspace key="stale-ribbon" members={members}/>))}
+await focusRefresh(focusData);
+await click(qa('.tree-controls button').find(b=>b.textContent==='Super Canvas'));
+await click(q('line[data-ribbon-hit]'));await click(qa('.super-highlight-status button').find(b=>b.textContent==='Open branch'));assert.match(q('.tree-panel__head h2').textContent,/Focused branch/);
+const endedData=focusData.map(p=>({...p,spouse:null}));await focusRefresh(endedData);assert.match(q('.tree-panel__head h2').textContent,/Super Canvas/);assert.equal(qa('.studio-shell .member-card').length,4);assert(!q('.tree-empty'));
+await focusRefresh(focusData);await click(q('line[data-ribbon-hit]'));await click(qa('.super-highlight-status button').find(b=>b.textContent==='Open branch'));
+await click(qa('.tree-controls button').find(b=>b.textContent.includes('Super Canvas')));await focusRefresh(endedData);
+await openNav();assert(qa('.family-sidebar button').find(b=>b.textContent.includes('Next tree')).disabled);await closeNav();
+await focusRefresh(focusData);const newHit=q('path[data-ribbon-hit]');await act(async()=>newHit.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true,cancelable:true})));assert.match(q('.tree-panel__head h2').textContent,/Focused branch/);
+await focusRefresh(focusData.filter(p=>p.id!=='fb'));assert.match(q('.tree-panel__head h2').textContent,/Super Canvas/);assert.equal(qa('.studio-shell .member-card').length,3);
+await focusRefresh(focusData);await click(q('line[data-ribbon-hit]'));await click(qa('.super-highlight-status button').find(b=>b.textContent==='Open branch'));await focusRefresh([]);assert(q('.tree-empty'));assert.equal(qa('.member-card').length,0);
+console.log('PASS: React workspace recovers stale focused ribbons and discards invalid Forward history after refresh.');
 await act(async()=>root.unmount());dom.window.close();
 console.log('PASS: actual React components, linked drawer, main view, full/mobile navigation, profile, educational guide, theme change, verified-access UI and stale/sign-out privacy.');

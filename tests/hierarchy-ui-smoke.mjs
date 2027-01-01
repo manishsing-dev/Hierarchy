@@ -519,4 +519,25 @@ for(const id of ['other-root','next-gen'])assert(!d.querySelector('#nodes articl
 assert(d.querySelector('#nodes article.node[data-node="secondary-child"] [data-family-kind="children"]'));
 assert.equal(calls.length,writesAtSecondary);
 console.log('PASS: linked ancestral view shows secondary child and partner cards with separate child branch, no API writes.');
+// Snapshot refresh can invalidate an already-open or historical focused ribbon.
+const focusFixture=[
+ {id:'focus-a',name:'A',gen:0,parents:[],spouse:'focus-b'},
+ {id:'focus-b',name:'B',gen:0,parents:[],spouse:'focus-a'},
+ {id:'focus-child',name:'Child',gen:1,parents:['focus-a','focus-b']},
+ {id:'focus-other',name:'Other',gen:0,parents:[]}
+];
+const scopeFor=(kind)=>({connection:{kind,parents:['focus-a','focus-b']},roots:['focus-a','focus-b'],include:[],stopAt:[]});
+const applyFocus=data=>execute("applyRemoteData({members:"+JSON.stringify(data)+"})");
+const openFocus=kind=>execute("familyNavigate("+JSON.stringify(scopeFor(kind))+")");
+const checkRecovered=count=>{assert(execute("familyScope?.overview"));assert.equal(d.querySelectorAll('#nodes article.node').length,count);assert.equal(byId('emptyTree').hidden,count>0)};
+const endedFocus=focusFixture.map(p=>({...p,spouse:null}));
+applyFocus(focusFixture);execute("familySuper()");openFocus('partner');applyFocus(endedFocus);checkRecovered(4);
+assert.match(byId('toast').textContent,/connection changed/i);
+assert(!execute("familyTrail.some(x=>x.scope?.connection)||familyAhead.some(x=>x.scope?.connection)"));
+applyFocus(focusFixture);openFocus('partner');execute("familyBack()");assert(execute("familyAhead.some(x=>x.scope?.connection)"));applyFocus(endedFocus);checkRecovered(4);
+assert(!execute("familyAhead.some(x=>x.scope?.connection)"));execute("familyForward()");checkRecovered(4);
+applyFocus(focusFixture);openFocus('parent');applyFocus(focusFixture.filter(p=>p.id!=='focus-b'));checkRecovered(3);
+applyFocus(focusFixture);openFocus('parent');applyFocus(focusFixture.map(p=>p.id==='focus-child'?{...p,parents:['focus-a']}:p));checkRecovered(4);
+applyFocus(focusFixture);openFocus('partner');applyFocus([]);checkRecovered(0);assert(!byId('emptyAddBtn').hidden);
+console.log('PASS: stale partnership, removed parent, changed parent set, invalidated history and genuine empty workspace after snapshot refresh.');
 w.close();
