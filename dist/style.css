@@ -574,6 +574,7 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 :root[data-theme="light"] .group-label{color:#605371}
 :root[data-theme="light"] .segmented-radios{background:#f2edf8;border-color:#ad98c440}
 :root[data-theme="light"] .seg-option{color:#5e5074}
+:root[data-theme="light"] .seg-option:has(input:checked){color:#fff}
 :root[data-theme="light"] .seg-option:hover:not(:has(input:checked)){background:#fff;color:#392b50}
 :root[data-theme="light"] .auto-pill{color:#0369a1;background:#e0f2fe;border-color:#0284c740}
 :root[data-theme="light"] .form-context-pill{background:#f3ebff;border-color:#8c5ee344;color:#482c82}
@@ -666,12 +667,11 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 
 /* Declared member variants: restrained accents; memorial is distinct, not an error. */
 .node[data-variant="male"] .node-shell{border-color:#c9eaed}.node[data-variant="female"] .node-shell{border-color:#f1cfe1}.node[data-variant="neutral"] .node-shell{border-color:#e8e1f5}.node[data-variant="memorial"] .node-shell{border-color:#d5cabc}
-.node[data-variant="male"] .node-photo-box:before,.node[data-variant="female"] .node-photo-box:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(125deg,#ffffff0c 0,#ffffff0c 1px,transparent 1px,transparent 14px)}
-.node[data-variant="female"] .node-photo-box:before{background:radial-gradient(circle at 18% 20%,#ffffff15 0 2px,transparent 3px);background-size:18px 18px}
 .node[data-variant="memorial"] .avatar-monogram{--card-tint:#777168!important}
 .node-memorial{position:absolute;z-index:8;right:8px;bottom:45px;padding:4px 6px;background:#332e25e8;border:1px solid #ddccb2;border-radius:8px;color:#fff1d9;font-size:10px;font-weight:650;pointer-events:none}
 
-.life-date-inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}.life-date-inputs input{min-width:0;width:100%}@media(max-width:520px){.life-date-inputs{grid-template-columns:1fr}}
+.life-date-inputs{display:grid;grid-template-columns:1fr;gap:6px}.life-date-inputs input{min-width:0;width:100%}
+.viewport-hint{bottom:4px;font-size:10.5px;opacity:.72;z-index:1}
 
 /* High-contrast, readable member captions and explicit saved family links. */
 .node .node-name{font-size:15px;font-weight:750;line-height:1.15;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-shadow:none}
