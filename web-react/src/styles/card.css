@@ -22,3 +22,9 @@
 .member-card[data-variant="male"] .member-card__media:before,.member-card[data-variant="female"] .member-card__media:before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(125deg,#ffffff11 0,#ffffff11 1px,transparent 1px,transparent 14px);border-radius:inherit}
 .member-card[data-variant="female"] .member-card__media:before{background:radial-gradient(circle at 18% 20%,#ffffff17 0 2px,transparent 3px);background-size:18px 18px}
 .member-card__memorial{position:absolute;top:8px;right:8px;z-index:3;border:1px solid #e1d5bf;background:#3c382fe6;color:#fff2d8;padding:3px 6px;border-radius:8px;font-size:10px;font-weight:650}
+.member-card__caption{background:linear-gradient(0deg,#151725fa,#151725d9 80%,transparent);border-radius:0 0 20px 20px;padding:9px}
+.member-card__caption strong{font-size:15px;font-weight:750;line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.member-card__caption small{font-size:12px;line-height:1.2;opacity:1;font-weight:650}
+.saved-family-row{display:flex;gap:5px;align-items:stretch}
+.saved-family-row .family-option{flex:1;min-width:0;white-space:normal}
+.linked-family-preview{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:var(--radius-sm)}

@@ -19,6 +19,8 @@ export function FamilySidebar({members,navigation,mobile,onClose,preview=true}){
    <button aria-pressed={mobile||navigation.openMode==='full'} type="button" onClick={()=>navigation.setOpenMode('full')}>Full canvas</button>
    <button aria-pressed={!mobile&&navigation.openMode==='drawer'} type="button" disabled={mobile} onClick={()=>navigation.setOpenMode('drawer')}>Side drawer</button>
   </div>
+  <h3>Saved family links</h3>
+  {navigation.links.length?navigation.links.map(p=><div className="saved-family-row" key={p.bridge}><Button className="family-option" onClick={()=>{navigation.openPortal(p,{mobile});if(mobile)onClose()}}><span>Parents’ family of {byId.get(p.bridge)?.name}<small>{p.count} people · shared member</small></span><span>↗</span></Button><Button aria-label="Remove family shortcut" onClick={()=>navigation.forgetLink(p.bridge)}>×</Button></div>):<p className="muted">Save a family link through a member profile.</p>}
   <h3>Linked branches</h3>
   {entries.length?entries.map(p=><Button key={p.bridge+':'+p.kind} className="family-option" onClick={()=>{navigation.openPortal(p,{mobile});if(mobile)onClose()}}><span>{byId.get(p.bridge)?.name}<small>{p.kind==='parents'?'Parents’ family':'Other family'} · {p.count} linked</small></span><span>↗</span></Button>):<p className="muted">Focus a family to find connected branches.</p>}
   <h3>Find or start a family view</h3>

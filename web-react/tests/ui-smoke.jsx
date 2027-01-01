@@ -40,6 +40,13 @@ await click(qa('.profile-extras button').find(b=>b.textContent==='Preview fields
 assert(q('[name="bloodGroup"]'));assert(q('[name="email"]'));assert(q('[name="mobile"]'));assert(q('[name="shareBloodGroup"]').disabled);
 assert.match(q('.profile-extras').textContent,/Nothing is saved or transmitted/);
 await click(q('[aria-label="Close profile"]'));
+await click(q('[aria-label="View profile Jordan Taylor"]'));
+assert.match(q('.linked-family-preview').textContent,/No records are duplicated or changed/);
+await click(qa('.linked-family-preview button').find(b=>b.textContent==='Save and open linked family'));
+assert(q('.studio-shell [data-person="mg-a"]'));assert(!q('.studio-shell [data-person="pg-a"]'));assert(!q('.studio-shell [data-person="self"]'));
+assert(q('.saved-family-row'));await click(qa('.family-sidebar button').find(b=>b.textContent.includes('Main family')));
+assert(!q('.studio-shell [data-person="mg-a"]'));assert(q('.studio-shell [data-person="mother"]'));
+await click(q('[aria-label="Remove family shortcut"]'));assert(!q('.saved-family-row'));
 const guide=qa('.top-actions button').find(b=>b.textContent==='Blood groups');await click(guide);
 assert.match(q('.medical-note').textContent,/crossmatch/i);
 assert.match(q('.profile-panel').textContent,/No comparison/);

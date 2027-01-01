@@ -50,3 +50,13 @@ test('main-family suggestion uses only unique explicit self/father and oldest ho
  const twoSelf=[...data,{...person('another'),role:'You'}];
  assert.deepEqual(suggestedMainRoots(twoSelf),[]);
 });
+test('explicit parent family link from All relatives uses one shared member and stops their descendants',()=>{
+ const {parentFamilyLink,partnerHomeForLink}=require('../dist/family-views.js');
+ const before=JSON.stringify(fixture),link=parentFamilyLink(fixture,'mother'),main=partnerHomeForLink(fixture,'mother');
+ assert(link);assert.deepEqual(main.sort(),['PG1','PG2']);
+ const maternal=describe(fixture,link.scope),paternal=describe(fixture,{roots:main});
+ for(const id of ['MG1','MG2','mother','father','aunt','cousin'])assert(maternal.visible.has(id));
+ assert(!maternal.visible.has('PG1'));assert(!maternal.visible.has('self'));assert(!maternal.visible.has('half'));
+ assert(paternal.visible.has('self'));assert(!paternal.visible.has('MG1'));assert.equal(JSON.stringify(fixture),before);
+ assert.equal(parentFamilyLink(fixture,'elsewhere'),null);assert.deepEqual(partnerHomeForLink(fixture,'aunt'),[]);
+});

@@ -83,3 +83,29 @@ export function scopeName(members,scope){
  const names=scope.roots.map(id=>byId.get(id)?.name).filter(Boolean);
  return names.length?"Family of "+names.join(" & "):"All relatives";
 }
+
+ // Explicitly linked parental tree from any canvas, including All relatives.
+ // The shared person is a boundary, never an additional descendant root.
+export function parentFamilyLink(members,id){
+  const graph=index(members),person=graph.byId.get(id);
+  if(!person)return null;
+  const targets=existing(person.parents,graph).filter(p=>p!==id);
+  if(!targets.length)return null;
+  const roots=rootsBehind(graph,targets,new Set([id])).filter(p=>p!==id);
+  if(!roots.length)return null;
+  const scope={roots,include:[id],stopAt:[id]};
+  const visible=project(graph,scope);
+  return {kind:'parents',bridge:id,scope,count:visible.size};
+ }
+ // A possible main view, never automatically selected: the partner's oldest
+ // unambiguous household must exclude the linked parent's ancestral roots.
+export function partnerHomeForLink(members,id){
+  const graph=index(members),person=graph.byId.get(id),mate=graph.byId.get(person?.spouse);
+  if(!mate||mate.spouse!==id)return [];
+  const roots=rootsBehind(graph,[mate.id],new Set([id]));
+  if(roots.length>2||!roots.length||roots.length===2&&!(graph.byId.get(roots[0])?.spouse===roots[1]&&graph.byId.get(roots[1])?.spouse===roots[0]))return [];
+  const linked=parentFamilyLink(members,id);
+  if(!linked)return [];
+  const main=project(graph,{roots,include:[],stopAt:[]});
+  return main.has(id)&&!linked.scope.roots.some(r=>main.has(r))?roots:[];
+ }

@@ -223,6 +223,25 @@ execute("setFamilySidebar(true)");byId('familyForget').click();assert.equal(d.qu
 execute("setLocked(true);setLocked(false);applyRemoteData({members:"+JSON.stringify(mainFixture)+"});setView('tree')");
 assert.equal(execute("familyHomeMode"),'all');assert.equal(d.querySelectorAll('.node').length,7);
 
+// Explicit "Link a family" from All relatives, without modifying family records.
+const linkBefore=execute("JSON.stringify(members)");const writesBefore=calls.length;
+execute("quickConnect('mother')");assert(byId('quickLinkFamily'));byId('quickLinkFamily').click();
+assert.match(byId('modalBody').textContent,/No duplicate records/);assert(byId('linkAndMain'));
+byId('linkAndMain').click();assert(!d.querySelector('#nodes .node[data-node="mg"]'));
+assert(d.querySelector('#nodes .node[data-node="mother"]'));assert.equal(execute("familyHomeMode"),'saved');
+assert.deepEqual(JSON.parse(w.localStorage.getItem(execute("familyHomeKey") + ':links')),['mother']);
+execute("setFamilySidebar(true)");assert(byId('savedFamilyLinks').querySelector('[data-family-saved="mother"]'));
+byId('savedFamilyLinks').querySelector('[data-family-saved="mother"]').click();
+assert(d.querySelector('#nodes .node[data-node="mg"]'));assert(!d.querySelector('#nodes .node[data-node="pg"]'));assert(!d.querySelector('#nodes .node[data-node="self"]'));
+assert.equal(execute("JSON.stringify(members)"),linkBefore);assert.equal(calls.length,writesBefore);
+execute("familyHome();setFamilySidebar(true)");
+execute("setLocked(true)");assert.equal(byId('savedFamilyLinks').children.length,0);
+execute("setLocked(false);applyRemoteData({members:"+JSON.stringify(mainFixture)+"});setView('tree');setFamilySidebar(true)");
+assert(byId('savedFamilyLinks').querySelector('[data-family-saved="mother"]'));
+byId('savedFamilyLinks').querySelector('[data-family-manage="mother"]').click();byId('removeSavedFamilyLink').click();
+assert.deepEqual(JSON.parse(w.localStorage.getItem(execute("familyHomeKey")+':links')),[]);
+assert.equal(execute("JSON.stringify(members)"),linkBefore);assert.equal(calls.length,writesBefore);
+console.log('PASS: explicit saved family link, separate main and maternal canvases, no record or API writes, reload and removal of shortcut only.');
 const addFixture=mainFixture.filter(p=>p.id!=='mg'&&p.id!=='aunt'&&p.id!=='cousin').map(p=>p.id==='mother'?{...p,parents:[]}:p);
 w.localStorage.removeItem(execute("familyHomeKey"));
 execute("setLocked(true);setLocked(false);applyRemoteData({members:"+JSON.stringify(addFixture)+"});setView('tree')");

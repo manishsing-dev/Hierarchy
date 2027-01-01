@@ -36,7 +36,7 @@ export function FamilyWorkspace({members,preview=true,role,onSignOut}){
   </div>
   <div inert={profile||bloodGuide?true:undefined}><FamilyDrawer members={members} navigation={navigation} mobile={mobile} onProfile={onProfile}/></div>
   {bloodGuide&&<BloodGroupGuide onClose={()=>setBloodGuide(false)}/>}
-  <ProfilePanel preview={preview} person={members.find(p=>p.id===profile)} members={members} onClose={()=>setProfile(null)} onLocate={onLocate}/>
+  <ProfilePanel preview={preview} person={members.find(p=>p.id===profile)} members={members} onClose={()=>setProfile(null)} onLocate={onLocate} linked={navigation.links.some(link=>link.bridge===profile)} onSaveLink={(id,asMain)=>{setProfile(null);navigation.saveLink(id,{mobile,asMain})}} onForgetLink={navigation.forgetLink}/>
  </>;
 }
 

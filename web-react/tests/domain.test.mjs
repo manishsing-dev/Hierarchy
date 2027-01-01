@@ -67,3 +67,12 @@ test('React and legacy life-date rules agree for exact, year-only and unknown en
  for(const v of ['', '1988','2000-02-29','1900-02-29','2023-04-31','c. 1870','2101'])assert.deepEqual(parse(v),legacyDates.parse(v));
  assert(validOrUnchanged('c. 1870','c. 1870'));assert(impossibleOrder('2020-12-31','2020-01-01'));assert(!impossibleOrder('2020-12-31','2020'));
 });
+test('explicit linked family and possible main view match the legacy contract for every fictional member',async()=>{
+ const {parentFamilyLink,partnerHomeForLink}=await import('../src/domain/familyGraph.js');const people=sampleRepository.read();
+ for(const person of people){
+  assert.deepEqual(parentFamilyLink(people,person.id),legacy.parentFamilyLink(people,person.id));
+  assert.deepEqual(partnerHomeForLink(people,person.id),legacy.partnerHomeForLink(people,person.id));
+ }
+ const link=parentFamilyLink(people,'mother');const view=describe(people,link.scope);
+ assert(view.visible.has('mother'));assert(view.visible.has('father'));assert(!view.visible.has('self'));assert(!view.visible.has('pg-a'));
+});

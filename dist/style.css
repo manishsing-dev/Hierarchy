@@ -672,3 +672,18 @@ body.picker-open #app{filter:blur(9px) saturate(.9);pointer-events:none}
 .node-memorial{position:absolute;z-index:8;right:8px;bottom:45px;padding:4px 6px;background:#332e25e8;border:1px solid #ddccb2;border-radius:8px;color:#fff1d9;font-size:10px;font-weight:650;pointer-events:none}
 
 .life-date-inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}.life-date-inputs input{min-width:0;width:100%}@media(max-width:520px){.life-date-inputs{grid-template-columns:1fr}}
+
+/* High-contrast, readable member captions and explicit saved family links. */
+.node .node-name{font-size:15px;font-weight:750;line-height:1.15;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-shadow:none}
+.node .node-years{font-size:12px;line-height:1.2;font-weight:650;color:#fff;margin-top:3px}
+.node-primary-row{padding:9px 9px 10px;gap:5px;background:linear-gradient(0deg,#111320f5,#111320d9 80%,#11132000)}
+.node-pill{width:29px;height:29px;font-size:14px;backdrop-filter:none}
+.node .avatar-monogram{padding-bottom:42px;text-shadow:none}
+.node-scrim{background:linear-gradient(to top,#10111ae8,transparent 45%)}
+.saved-family-row{display:flex;gap:4px;align-items:stretch;margin-bottom:6px}
+.saved-family-row .family-choice{flex:1;min-width:0;margin:0}
+.family-link-edit{border:1px solid var(--line);border-radius:9px;padding:8px;color:var(--text)}
+.linked-family-form{display:grid;gap:12px}
+.linked-family-preview{padding:14px;border:1px solid var(--line);border-radius:14px;display:grid;gap:5px}
+.linked-family-preview span,.linked-family-preview small{color:var(--muted);overflow-wrap:anywhere}
+#stage{will-change:auto}
