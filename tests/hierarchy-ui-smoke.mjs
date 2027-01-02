@@ -441,7 +441,15 @@ assert(execute("!!familyScope?.connection"));assert.deepEqual([...d.querySelecto
 assert(!expectedBranch.includes('mg'),'maternal ancestors do not get dragged into the focused branch');
 byId('familySuperQuick').click();assert(execute("familyScope.overview"));
 const partnerPoint=JSON.parse(execute("JSON.stringify((()=>{const p=partnerships.find(x=>x.group.ids.includes('father')&&x.group.ids.includes('mother'));return {x:p.mid*scale+tx,y:p.y*scale+ty}})())"));
-byId('viewport').dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:partnerPoint.x,clientY:partnerPoint.y}));assert(!byId('superHighlightBar').hidden);byId('superOpenBranch').click();assert(execute("familyScope.connection.kind")==='partner');byId('familyReturn').click();assert(execute("familyScope.overview"));
+byId('viewport').dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:partnerPoint.x,clientY:partnerPoint.y}));assert(!byId('superHighlightBar').hidden);
+// Keyboard-equivalent activation of the focused toolbar button must not leave focus on a hidden control.
+byId('superOpenBranch').focus();assert.equal(d.activeElement.id,'superOpenBranch');byId('superOpenBranch').click();assert(execute("familyScope.connection.kind")==='partner');assert(byId('superHighlightBar').hidden);assert.equal(d.activeElement.id,'familyReturn','focus should move to the visible Back control');assert(!byId('familyReturn').hidden&&!byId('familyReturn').disabled);
+byId('familyReturn').click();assert(execute("familyScope.overview"));assert.equal(d.activeElement.id,'superNavigatorToggle','return should focus a stable named overview control');assert(!byId('superNavigatorToggle').hidden);
+const keyboardCord=JSON.parse(execute("JSON.stringify((()=>{const c=cords.find(c=>c.group?.ids.includes('self')&&c.group?.ids.includes('father'));const p=c.samples[24];return {x:p.x*scale+tx,y:p.y*scale+ty}})())"));
+byId('viewport').dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:keyboardCord.x,clientY:keyboardCord.y}));byId('superOpenBranch').focus();byId('superOpenBranch').click();assert.deepEqual([...d.querySelectorAll('#nodes article.node')].map(n=>n.dataset.node).sort(),expectedBranch);assert.equal(d.activeElement.id,'familyReturn');byId('familyReturn').click();assert(execute("familyScope.overview"));assert.equal(d.activeElement.id,'superNavigatorToggle');
+// Unfocused pointer double-click retains the current visible keyboard focus and normal tree scoping.
+byId('familySuperQuick').focus();const pointerCord=JSON.parse(execute("JSON.stringify((()=>{const c=cords.find(c=>c.group?.ids.includes('self')&&c.group?.ids.includes('father'));const p=c.samples[24];return {x:p.x*scale+tx,y:p.y*scale+ty}})())"));
+byId('viewport').dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true,clientX:pointerCord.x,clientY:pointerCord.y}));assert(execute("!!familyScope?.connection"));assert.equal(d.activeElement.id,'familySuperQuick');byId('familySuperQuick').click();assert(execute("familyScope.overview"));
 console.log('PASS: Super Canvas double click and touch-friendly Open branch, exact descendants, back, no main preference or record writes.');
 
 

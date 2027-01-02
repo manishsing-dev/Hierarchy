@@ -32,7 +32,14 @@ function paintSuperHighlight(){
 }
 function resetSuperHighlight(update=false){superPinned=null;superHovered=null;paintSuperHighlight();if(update)updateTransform()}
 function openSuperBranch(group){
- if(!familyScope?.overview||!group||route.length)return;const scope=HierarchyFamilyViews.connectionScope(group);if(!scope)return;familyNavigate(scope);
+ if(!familyScope?.overview||!group||route.length)return;const scope=HierarchyFamilyViews.connectionScope(group);if(!scope)return;
+ const returnFocus=document.activeElement===$('superOpenBranch');
+ familyNavigate(scope);
+ if(returnFocus){
+  const back=$('familyReturn'),overview=$('superNavigatorToggle');
+  if(familyScope?.connection&&!back.hidden&&!back.disabled)back.focus({preventScroll:true});
+  else if(familyScope?.overview&&!overview.hidden)overview.focus({preventScroll:true});
+ }
 }
 function hitSuperRibbon(event){
  if(!familyScope?.overview||route.length||event.target.closest('.node,button,.super-highlight-bar,.empty-tree-card'))return null;
@@ -329,7 +336,9 @@ function familyBack(){
  if(familyDrawerState&&familyTrail.length<=familyDrawerState.trail.length+1){closeFamilyDrawer(true);return}
  const prior=familyTrail.pop();
  if(!prior)return;
+ const returnFocus=!!familyScope?.connection&&!!prior.scope?.overview&&document.activeElement===$('familyReturn');
  familyAhead.push(familyViewSnapshot());restoreFamilyView(prior);
+ const overview=$('superNavigatorToggle');if(returnFocus&&familyScope?.overview&&!overview.hidden)overview.focus({preventScroll:true});
 }
 function familyForward(){
  const next=familyAhead.pop();if(!next)return;
